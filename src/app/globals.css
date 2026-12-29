@@ -1,26 +1,22 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Identidade Lume Forte: luz (âmbar) sobre um verde-petróleo profundo */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-lume-50: #fff8e6;
+  --color-lume-100: #ffecb8;
+  --color-lume-400: #f7b733;
+  --color-lume-500: #ee9d0b;
+  --color-lume-600: #c87d05;
+  --color-forte-50: #eef6f5;
+  --color-forte-100: #d3e8e5;
+  --color-forte-600: #1d6b64;
+  --color-forte-700: #15534e;
+  --color-forte-900: #0b2e2b;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #f6f7f7;
+  color: #10201f;
 }

@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lume Forte CRM
 
-## Getting Started
+CRM de energia solar da Lume Forte: leads, vendas, engenharia e pós-venda num lugar só.
 
-First, run the development server:
+- **Next.js 16** (Vercel) + **Supabase** (Postgres, login e arquivos), região São Paulo
+- Regras de negócio e permissões **no banco** (RLS + funções): a tela só mostra, quem decide é o banco
+- Card aponta para a etapa por ID (renomear etapa não perde cards) e tem situação própria: aberto, ganho ou perdido
+- Perda exige motivo; venda fechada exige a data real e abre Engenharia e Pós-venda sozinha
+- Alerta de card parado conta **dias sem contato** (ligação, WhatsApp, visita), não qualquer edição
+- Proposta calcula geração **com perdas reais** (taxa de desempenho), reajuste de tarifa e degradação dos módulos
+- Contratos numerados pelo banco, ligados ao card, com versão do modelo; contrato assinado não pode ser alterado nem apagado
+
+## Colocar no ar pela primeira vez
+
+1. **Supabase → SQL Editor:** rode, em ordem, os arquivos de `supabase/migrations/`.
+2. **Supabase → Authentication → Users → Invite user:** convide seu e-mail.
+3. **Supabase → SQL Editor:** torne-se admin (troque o e-mail):
+   ```sql
+   update perfis set papel = 'admin'
+   where email = 'seu-email@exemplo.com';
+   ```
+4. **Vercel → Add New → Project:** importe este repositório e, em *Environment Variables*, preencha:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+   (Supabase → Project Settings → API). **Nunca** coloque a chave `secret`/`service_role` no código.
+5. Na Vercel, em *Settings → Functions*, escolha a região **São Paulo (gru1)**.
+
+## Desenvolver
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # preencha com os dados do Supabase
+npm install
+npm run dev                  # http://localhost:3000
+npm run test:banco           # testa as regras e permissões do banco
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Papéis
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Papel | Vê | Pode |
+|---|---|---|
+| admin | tudo | usuários, configurações, excluir cards, modelos de contrato |
+| gestor | cards da unidade | enviar leads, data de venda retroativa, relatórios |
+| sdr | cards da unidade | qualificar e enviar leads para vendas |
+| vendedor | os próprios cards | trabalhar os próprios clientes |
+| engenharia / posvenda | cards da unidade | mover nas trilhas de execução |
+| financeiro | todos os cards | contratos e relatórios |
+| leitura | cards da unidade | só visualizar |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+As permissões ficam na tabela `permissoes` e podem ser ajustadas sem mudar código.
 
-## Learn More
+## LGPD
 
-To learn more about Next.js, take a look at the following resources:
+- CPF e endereço completo só quando chega a proposta/contrato
+- Contratos (com CPF/RG) visíveis só para quem criou e para quem tem `contratos.ver_todos`
+- Arquivos num bucket privado, acessados por links temporários
+- Segredos (tokens, chaves) nunca no banco: variáveis de ambiente da Vercel ou Supabase Vault
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> O modelo de contrato em `supabase/migrations/20261229000002_dados_iniciais.sql` é um **ponto de partida** e precisa ser revisado por um advogado antes do uso.

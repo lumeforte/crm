@@ -7,22 +7,24 @@ const db = new PGlite();
 
 // Simula o que o Supabase já traz pronto: schema auth, auth.uid(), papel authenticated, storage.
 await db.exec(`
-  create role authenticated;
+  create role authenticated; create role anon;
   create schema auth;
   create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
   create schema storage;
   create table storage.buckets (id text primary key, name text, public boolean);
 `);
-for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql"]) {
+// Como no Supabase: permissões padrão dadas ANTES das migrações (as migrações podem revogar)
+await db.exec(`
+  grant usage on schema public, auth to authenticated, anon;
+  grant execute on all functions in schema auth to authenticated, anon;
+  alter default privileges in schema public grant all on tables to authenticated, anon;
+  alter default privileges in schema public grant all on sequences to authenticated, anon;
+  alter default privileges in schema public grant execute on functions to authenticated, anon;
+`);
+for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql"]) {
   await db.exec(readFileSync(`${MIG}/${f}`, "utf8"));
 }
-await db.exec(`
-  grant usage on schema public, auth to authenticated;
-  grant all on all tables in schema public to authenticated;
-  grant all on all sequences in schema public to authenticated;
-  grant execute on all functions in schema public, auth to authenticated;
-`);
 
 const U = {
   admin: "00000000-0000-0000-0000-00000000000a",
@@ -39,7 +41,7 @@ for (const [k, id] of Object.entries(U)) await db.query(`update perfis set papel
 
 let ok = 0, falhas = 0;
 async function como(user, sql, params) {
-  await db.exec(`reset role; select set_config('app.uid', '${U[user] ?? ""}', false); set role authenticated;`);
+  await db.exec(`reset role; select set_config('app.uid', '${U[user] ?? ""}', false); set role ${user === 'anon_' ? 'anon' : 'authenticated'};`);
   try { return await db.query(sql, params); } finally { await db.exec("reset role"); }
 }
 async function espera(nome, fn, deveFalhar, contem) {
@@ -137,6 +139,9 @@ await espera("vendedor NÃO vê cliente de outro card", async () => {
   const r = await como("vendA", `select count(*)::int n from clientes where id=$1`, [cli2]);
   if (r.rows[0].n !== 0) throw new Error("viu");
 });
+
+
+await espera("visitante sem login NÃO executa funções do banco", () => como("anon_", `select public.pode('config.editar')`), true, "permission denied");
 
 console.log(`\n${ok} passaram, ${falhas} falharam`);
 process.exit(falhas ? 1 : 0);

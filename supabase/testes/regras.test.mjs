@@ -20,7 +20,7 @@ await db.exec(`
   grant execute on all functions in schema auth to authenticated, anon;
   alter default privileges in schema public grant execute on functions to authenticated, anon;
 `);
-for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql"]) {
+for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql"]) {
   await db.exec(readFileSync(`${MIG}/${f}`, "utf8"));
 }
 
@@ -30,11 +30,12 @@ const U = {
   vendB: "00000000-0000-0000-0000-0000000000b1",
   gestor: "00000000-0000-0000-0000-0000000000c1",
   leitura: "00000000-0000-0000-0000-0000000000d1",
+  sdr: "00000000-0000-0000-0000-0000000000e1",
 };
 const { rows: [un] } = await db.query(`insert into unidades (nome) values ('Unidade 1') returning id`);
 const { rows: [un2] } = await db.query(`insert into unidades (nome) values ('Unidade 2') returning id`);
 for (const [k, id] of Object.entries(U)) await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, k + "@t.com"]);
-const papel = { admin: "admin", vendA: "vendedor", vendB: "vendedor", gestor: "gestor", leitura: "leitura" };
+const papel = { admin: "admin", vendA: "vendedor", vendB: "vendedor", gestor: "gestor", leitura: "leitura", sdr: "sdr" };
 for (const [k, id] of Object.entries(U)) await db.query(`update perfis set papel=$1, unidade_id=$2 where id=$3`, [papel[k], un.id, id]);
 
 let ok = 0, falhas = 0;
@@ -145,6 +146,18 @@ await espera("vendedor NÃO vê cliente de outro card", async () => {
 
 await espera("visitante sem login NÃO executa funções do banco", () => como("anon_", `select public.pode('config.editar')`), true, "permission denied");
 await espera("visitante sem login NÃO lê tabelas", () => como("anon_", "select * from clientes"), true, "permission denied");
+
+// SDR qualifica e passa o lead para o admin (equipe pequena: o dono também vende)
+const leadCli = (await como("sdr", `insert into clientes (nome, telefone) values ('Lead SDR','11988887777') returning id`)).rows[0].id;
+const lead = (await como("sdr", `insert into cards (cliente_id, unidade_id) values ($1,$2) returning id`, [leadCli, un.id])).rows[0];
+await espera("SDR põe o lead no funil de leads", async () => como("sdr", `select mover_card($1,$2)`, [lead.id, await etapa("leads", "Entrada")]));
+await espera("SDR envia o lead para o admin vender", async () => como("sdr", `select enviar_para_vendas($1,$2,null)`, [lead.id, U.admin]));
+await espera("o lead aparece em Vendas e fica como convertido em Leads", async () => {
+  const r = await db.query(`select cp.funil_id, e.tipo from card_posicoes cp join etapas e on e.id = cp.etapa_id where cp.card_id=$1 order by 1`, [lead.id]);
+  const m = Object.fromEntries(r.rows.map((x) => [x.funil_id, x.tipo]));
+  if (m.vendas !== "normal" || m.leads !== "ganho") throw new Error(JSON.stringify(m));
+});
+await espera("NÃO envia lead para quem é só leitura", async () => como("sdr", `select enviar_para_vendas($1,$2,null)`, [lead.id, U.leitura]), true, "Vendedor inválido");
 
 console.log(`\n${ok} passaram, ${falhas} falharam`);
 process.exit(falhas ? 1 : 0);

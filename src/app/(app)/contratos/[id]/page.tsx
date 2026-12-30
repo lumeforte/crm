@@ -42,11 +42,6 @@ async function Contrato({ params }: Pick<PageProps<"/contratos/[id]">, "params">
         )}
         <article className="rounded-xl border border-slate-200 bg-white p-10 shadow-sm print:border-0 print:p-0 print:shadow-none">
           <TextoContrato texto={texto} />
-          <div className="mt-16 grid gap-12 sm:grid-cols-2 print:grid-cols-2">
-            {["CONTRATADA", "CONTRATANTE"].map((p) => (
-              <div key={p} className="border-t border-slate-400 pt-2 text-center text-sm text-slate-600">{p}</div>
-            ))}
-          </div>
         </article>
       </main>
     </>

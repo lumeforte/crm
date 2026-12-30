@@ -78,8 +78,8 @@ async function Proposta({ params }: Pick<PageProps<"/propostas/[id]">, "params">
             <h3 className="mb-3 font-semibold text-forte-900">Equipamentos</h3>
             <table className="w-full text-sm">
               <tbody className="divide-y divide-slate-100">
-                <tr><td className="py-2 text-slate-500">Módulos</td><td className="py-2">{d.equipamento?.qtd_modulos ? `${d.equipamento.qtd_modulos} × ` : ""}{d.equipamento?.modulo || "A definir no projeto"}</td></tr>
-                <tr><td className="py-2 text-slate-500">Inversor</td><td className="py-2">{d.equipamento?.qtd_inversores ? `${d.equipamento.qtd_inversores} × ` : ""}{d.equipamento?.inversor || "A definir no projeto"}</td></tr>
+                <tr><td className="py-2 text-slate-500">Módulos</td><td className="py-2">{d.equipamento?.modulo ? `${d.equipamento.qtd_modulos ? `${d.equipamento.qtd_modulos} × ` : ""}${d.equipamento.modulo}` : "A definir no projeto"}</td></tr>
+                <tr><td className="py-2 text-slate-500">Inversor</td><td className="py-2">{d.equipamento?.inversor ? `${d.equipamento.qtd_inversores ? `${d.equipamento.qtd_inversores} × ` : ""}${d.equipamento.inversor}` : "A definir no projeto"}</td></tr>
                 <tr><td className="py-2 text-slate-500">Incluso</td><td className="py-2">Projeto, homologação na distribuidora, estruturas, instalação e monitoramento</td></tr>
               </tbody>
             </table>

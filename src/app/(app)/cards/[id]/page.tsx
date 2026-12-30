@@ -6,7 +6,8 @@ import { usuarioAtual } from "@/lib/auth";
 import { Cabecalho, Cartao, Carregando, Campo, Selecao, AreaTexto, Selo, Vazio, botao, Indicador, TabelaSimples } from "@/components/ui";
 import { FormAcao, BotaoEnviar } from "@/components/form-acao";
 import { Icone } from "@/components/icone";
-import { brl, numero, data, dataHora, ORIGENS, SITUACAO, STATUS_DOC, TIPOS_ATIVIDADE, agora, DIA_MS } from "@/lib/formato";
+import { brl, numero, data, dataHora, ORIGENS, SITUACAO, STATUS_DOC, TIPOS_ATIVIDADE, DIA_MS } from "@/lib/formato";
+import { agoraDaRequisicao } from "@/lib/tempo";
 import { PREMISSAS_PADRAO, type Premissas } from "@/lib/solar";
 import { PADROES_CONTRATO } from "@/lib/contrato-padroes";
 import { salvarCliente, salvarNegocio, registrarContato, novaTarefa, alternarTarefa, novaProposta, gerarContrato } from "./actions";
@@ -39,6 +40,7 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
   const { id } = await params;
   const aba = String((await searchParams).aba ?? "geral");
   const eu = await usuarioAtual();
+  const agoraMs = await agoraDaRequisicao();
   const leitura = eu.permissoes.includes("somente.leitura");
   const supabase = await supabaseServer();
 
@@ -74,7 +76,7 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
   const fone = cliente.telefone?.replace(/\D/g, "");
   const foneBR = fone && fone.length <= 11 ? `55${fone}` : fone;
   const situacao = SITUACAO[card.situacao] ?? SITUACAO.aberto;
-  const diasSemContato = Math.floor((agora() - Date.parse(card.ultimo_contato_em ?? card.criado_em)) / DIA_MS);
+  const diasSemContato = Math.floor((agoraMs - Date.parse(card.ultimo_contato_em ?? card.criado_em)) / DIA_MS);
   const pendentes = (tarefas ?? []).filter((t) => !t.concluida_em).length;
   const opcoesEquipe = (equipe ?? []).map((p) => [p.id, p.nome] as [string, string]);
 
@@ -166,7 +168,7 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
                 <Cartao titulo="Tarefas">
                   <ul className="mb-4 space-y-2">
                     {(tarefas ?? []).map((t) => {
-                      const atrasada = !t.concluida_em && t.prazo && Date.parse(t.prazo) < agora();
+                      const atrasada = !t.concluida_em && t.prazo && Date.parse(t.prazo) < agoraMs;
                       return (
                         <li key={t.id} className="flex items-start gap-3 rounded-lg border border-slate-100 p-2.5">
                           <form action={async () => { "use server"; await alternarTarefa(t.id, id, !t.concluida_em); }}>
@@ -260,7 +262,7 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
             </Cartao>
             {!leitura && (
               <Cartao titulo="Nova proposta">
-                <FormAcao acao={novaProposta.bind(null, id)} irPara={(r) => (r.id ? `/propostas/${r.id}` : undefined)} className="space-y-5">
+                <FormAcao acao={novaProposta.bind(null, id)} irPara="/propostas/" className="space-y-5">
                   <div className="grid gap-4 sm:grid-cols-4">
                     <Campo rotulo="Potência (kWp)" nome="potencia_kwp" valor={card.potencia_kwp} obrigatorio />
                     <Campo rotulo="Investimento (R$)" nome="valor" valor={card.valor} obrigatorio />
@@ -312,7 +314,7 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
                 ) : !modelos?.length ? (
                   <Vazio>Não há modelo de contrato ativo. Peça ao administrador em Contratos → Modelos.</Vazio>
                 ) : (
-                  <FormAcao acao={gerarContrato.bind(null, id)} irPara={(r) => (r.id ? `/contratos/${r.id}` : undefined)} className="space-y-4">
+                  <FormAcao acao={gerarContrato.bind(null, id)} irPara="/contratos/" className="space-y-4">
                     {!cliente.documento && (
                       <p className="rounded-lg bg-lume-50 px-3 py-2 text-sm text-lume-600">
                         Falta o CPF/CNPJ do cliente. <Link href={`/cards/${id}?aba=dados`} className="font-medium underline">Completar dados</Link> — senão o contrato sai com o campo destacado para preencher.

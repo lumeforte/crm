@@ -64,7 +64,7 @@ export function Campo({ rotulo, nome, tipo = "text", valor, obrigatorio, ajuda, 
   return (
     <label className={`block ${className}`}>
       <span className="text-sm font-medium text-slate-700">{rotulo}{obrigatorio && <span className="text-red-600"> *</span>}</span>
-      <input name={nome} type={tipo} defaultValue={valor ?? ""} required={obrigatorio} disabled={desativado} step={passo} className={estiloCampo} />
+      <input name={nome} type={tipo} defaultValue={typeof valor === "number" ? String(valor).replace(".", ",") : valor ?? ""} inputMode={typeof valor === "number" ? "decimal" : undefined} required={obrigatorio} disabled={desativado} step={passo} className={estiloCampo} />
       {ajuda && <span className="mt-1 block text-xs text-slate-500">{ajuda}</span>}
     </label>
   );

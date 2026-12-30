@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
 import { Cabecalho, Conteudo, Cartao, Carregando, Indicador, Vazio, SemPermissao } from "@/components/ui";
-import { agora, brl, numero } from "@/lib/formato";
+import { brl, numero } from "@/lib/formato";
+import { agoraDaRequisicao } from "@/lib/tempo";
 
 export default function PaginaRelatorios() {
   return (
@@ -17,7 +18,7 @@ async function Relatorios() {
   const eu = await usuarioAtual();
   if (!eu.permissoes.includes("relatorios.ver")) return <Conteudo><SemPermissao /></Conteudo>;
   const supabase = await supabaseServer();
-  const hoje = new Date(agora() - 3 * 3600_000);
+  const hoje = new Date((await agoraDaRequisicao()) - 3 * 3600_000);
   const inicioMes = `${hoje.toISOString().slice(0, 7)}-01`;
   const inicio6m = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 5, 1)).toISOString().slice(0, 10);
 

@@ -12,7 +12,8 @@ export function FormAcao({ acao, children, className = "space-y-4", limpar = fal
   className?: string;
   limpar?: boolean;
   aoSalvar?: () => void;
-  irPara?: (r: Extract<Resultado, { ok: true }>) => string | undefined;
+  /** Depois de salvar, abre esta página + o id criado (ex.: "/propostas/") */
+  irPara?: string;
 }) {
   const ref = useRef<HTMLFormElement>(null);
   const [estado, setEstado] = useState<Resultado | null>(null);
@@ -25,8 +26,7 @@ export function FormAcao({ acao, children, className = "space-y-4", limpar = fal
       if (r.ok) {
         if (limpar) ref.current?.reset();
         aoSalvar?.();
-        const destino = irPara?.(r);
-        if (destino) router.push(destino);
+        if (irPara && r.id) router.push(`${irPara}${r.id}`);
       }
     }}>
       {children}

@@ -5,16 +5,11 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
 import { erroAmigavel, type Resultado } from "@/lib/resultado";
 import { calcularProposta, PREMISSAS_PADRAO, type Premissas } from "@/lib/solar";
-import { dataPorExtenso, reaisPorExtenso, brl, numero } from "@/lib/formato";
+import { dataPorExtenso, reaisPorExtenso, brl, numero, lerNumero } from "@/lib/formato";
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const textoOuNulo = (f: FormData, k: string) => texto(f, k) || null;
-const num = (f: FormData, k: string) => {
-  const v = texto(f, k).replace(/\./g, "").replace(",", ".");
-  if (!v) return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
+const num = (f: FormData, k: string) => lerNumero(texto(f, k));
 /** "2026-12-30T14:00" digitado no navegador → horário de Brasília */
 const dataHoraBR = (v: string) => (v ? `${v}:00-03:00` : null);
 

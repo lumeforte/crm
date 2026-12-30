@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
 
 import { erroAmigavel, type Resultado } from "@/lib/resultado";
+import { lerNumero } from "@/lib/formato";
 export type { Resultado };
 
 /** Move o card. As regras (motivo de perda, data da venda, abrir engenharia) rodam no banco. */
@@ -25,7 +26,7 @@ export async function novoCard(funil: string, form: FormData): Promise<Resultado
   const nome = String(form.get("nome") ?? "").trim();
   const telefone = String(form.get("telefone") ?? "").trim();
   const origem = String(form.get("origem") ?? "") || null;
-  const contaLuz = Number(String(form.get("conta_luz") ?? "").replace(",", ".")) || null;
+  const contaLuz = lerNumero(String(form.get("conta_luz") ?? ""));
   if (!nome) return { ok: false, erro: "Informe o nome do cliente." };
   if (!telefone) return { ok: false, erro: "Informe o telefone." };
 
@@ -56,6 +57,19 @@ export async function novoCard(funil: string, form: FormData): Promise<Resultado
 export async function registrarAtividade(cardId: string, tipo: "ligacao" | "whatsapp" | "visita" | "email" | "reuniao" | "nota", descricao?: string): Promise<Resultado> {
   const supabase = await supabaseServer();
   const { error } = await supabase.from("atividades").insert({ card_id: cardId, tipo, descricao: descricao ?? null });
+  if (error) return { ok: false, erro: erroAmigavel(error.message) };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Lead qualificado → vendedor. O card entra em Vendas e fica como convertido em Leads. */
+export async function enviarParaVendas(cardId: string, vendedorId: string, agendadoEm?: string): Promise<Resultado> {
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("enviar_para_vendas", {
+    p_card: cardId,
+    p_vendedor: vendedorId,
+    p_agendado_em: agendadoEm ? `${agendadoEm}:00-03:00` : null,
+  });
   if (error) return { ok: false, erro: erroAmigavel(error.message) };
   revalidatePath("/", "layout");
   return { ok: true };

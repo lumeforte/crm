@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { ORIGENS } from "@/lib/formato";
 import { Icone } from "@/components/icone";
-import { moverCard, novoCard, registrarAtividade } from "../actions";
+import { moverCard, novoCard, registrarAtividade, enviarParaVendas } from "../actions";
 
 export type EtapaQuadro = {
   id: string;
@@ -43,11 +43,13 @@ export function Quadro(props: {
   etapas: EtapaQuadro[];
   cards: CardQuadro[];
   motivos: { id: string; nome: string }[];
+  vendedores: { id: string; nome: string }[];
+  usuarioId: string;
   podeCriar: boolean;
   somenteLeitura: boolean;
   agora: number;
 }) {
-  const { etapas, motivos, podeCriar, somenteLeitura, agora, funil } = props;
+  const { etapas, motivos, vendedores, usuarioId, podeCriar, somenteLeitura, agora, funil } = props;
   const [cards, setCards] = useState(props.cards);
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [pendente, setPendente] = useState<Pendente | null>(null);
@@ -74,12 +76,12 @@ export function Quadro(props: {
     });
   }
 
-  function soltar(etapa: EtapaQuadro) {
-    const card = cards.find((c) => c.id === arrastando);
+  function soltar(etapa: EtapaQuadro, cardId = arrastando) {
+    const card = cards.find((c) => c.id === cardId);
     setArrastando(null);
     if (!card || card.etapaId === etapa.id || somenteLeitura) return;
     // perda e venda fechada pedem informação antes de mover
-    if (etapa.tipo === "perda" || (etapa.tipo === "ganho" && funil === "vendas")) setPendente({ card, etapa });
+    if (etapa.tipo === "perda" || etapa.tipo === "ganho") setPendente({ card, etapa });
     else aplicar(card, etapa);
   }
 
@@ -124,8 +126,9 @@ export function Quadro(props: {
               </header>
               <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-3 pb-3">
                 {lista.map((c) => (
-                  <CartaoCliente key={c.id} card={c} etapa={etapa} agora={agora} somenteLeitura={somenteLeitura}
-                    onArrastar={() => setArrastando(c.id)} onAviso={setAviso} />
+                  <CartaoCliente key={c.id} card={c} etapa={etapa} etapas={etapas} agora={agora} somenteLeitura={somenteLeitura}
+                    onArrastar={() => setArrastando(c.id)} onAviso={setAviso}
+                    onMover={(destino) => soltar(destino, c.id)} />
                 ))}
                 {lista.length === 0 && (
                   <p className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-xs text-slate-400">
@@ -138,7 +141,20 @@ export function Quadro(props: {
         })}
       </div>
 
-      {pendente && (
+      {pendente && pendente.etapa.tipo === "ganho" && funil === "leads" && (
+        <DialogoEnviar pendente={pendente} vendedores={vendedores} usuarioId={usuarioId} onCancelar={() => setPendente(null)}
+          onConfirmar={(vendedor, agendado) => {
+            const { card, etapa } = pendente;
+            setPendente(null);
+            const anterior = cards;
+            setCards((cs) => cs.map((c) => (c.id === card.id ? { ...c, etapaId: etapa.id } : c)));
+            iniciar(async () => {
+              const r = await enviarParaVendas(card.id, vendedor, agendado);
+              if (!r.ok) { setCards(anterior); setAviso(r.erro); }
+            });
+          }} />
+      )}
+      {pendente && !(pendente.etapa.tipo === "ganho" && funil === "leads") && (
         <DialogoMover pendente={pendente} motivos={motivos} onCancelar={() => setPendente(null)}
           onConfirmar={(motivo, data) => { aplicar(pendente.card, pendente.etapa, motivo, data); setPendente(null); }} />
       )}
@@ -147,9 +163,9 @@ export function Quadro(props: {
   );
 }
 
-function CartaoCliente({ card, etapa, agora, somenteLeitura, onArrastar, onAviso }: {
-  card: CardQuadro; etapa: EtapaQuadro; agora: number; somenteLeitura: boolean;
-  onArrastar: () => void; onAviso: (m: string) => void;
+function CartaoCliente({ card, etapa, etapas, agora, somenteLeitura, onArrastar, onAviso, onMover }: {
+  card: CardQuadro; etapa: EtapaQuadro; etapas: EtapaQuadro[]; agora: number; somenteLeitura: boolean;
+  onArrastar: () => void; onAviso: (m: string) => void; onMover: (e: EtapaQuadro) => void;
 }) {
   const [, iniciar] = useTransition();
   const referencia = Date.parse(card.ultimoContatoEm ?? card.entrouEm);
@@ -192,8 +208,16 @@ function CartaoCliente({ card, etapa, agora, somenteLeitura, onArrastar, onAviso
           </span>
         )}
       </div>
+      {!somenteLeitura && (
+        <select value="" aria-label="Mover para outra etapa"
+          onChange={(e) => { const d = etapas.find((x) => x.id === e.target.value); if (d) onMover(d); }}
+          className="mt-2.5 w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-600 outline-none focus:border-forte-600">
+          <option value="">Mover para…</option>
+          {etapas.filter((x) => x.id !== etapa.id).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+        </select>
+      )}
       {foneBR && !somenteLeitura && (
-        <div className="mt-2.5 flex gap-2 border-t border-slate-100 pt-2">
+        <div className="mt-2 flex gap-2 border-t border-slate-100 pt-2">
           <a href={`tel:+${foneBR}`} onClick={() => contato("ligacao")}
             className="flex-1 rounded-md bg-forte-50 py-1.5 text-center text-xs font-medium text-forte-700 hover:bg-forte-100">Ligar</a>
           <a href={`https://wa.me/${foneBR}`} target="_blank" rel="noopener noreferrer" onClick={() => contato("whatsapp")}
@@ -254,6 +278,40 @@ function DialogoMover({ pendente, motivos, onCancelar, onConfirmar }: {
   );
 }
 
+
+function DialogoEnviar({ pendente, vendedores, usuarioId, onCancelar, onConfirmar }: {
+  pendente: Pendente; vendedores: { id: string; nome: string }[]; usuarioId: string;
+  onCancelar: () => void; onConfirmar: (vendedor: string, agendado?: string) => void;
+}) {
+  const [vendedor, setVendedor] = useState(vendedores.some((v) => v.id === usuarioId) ? usuarioId : vendedores[0]?.id ?? "");
+  const [agendado, setAgendado] = useState("");
+  return (
+    <Dialogo titulo={`Enviar ${pendente.card.cliente} para vendas`} onFechar={onCancelar}>
+      {vendedores.length === 0 ? (
+        <p className="text-sm text-slate-600">Não há vendedores ativos. Cadastre alguém com papel Vendedor ou Gestor em Equipe.</p>
+      ) : (
+        <div className="space-y-3">
+          <label className="block">
+            <span className="text-sm text-slate-700">Quem vai atender</span>
+            <select value={vendedor} onChange={(e) => setVendedor(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+              {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-sm text-slate-700">Visita ou reunião marcada (opcional)</span>
+            <input type="datetime-local" value={agendado} onChange={(e) => setAgendado(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+          </label>
+          <p className="text-xs text-slate-500">O cliente entra na primeira etapa do funil de Vendas, com esse vendedor como responsável.</p>
+        </div>
+      )}
+      <div className="mt-5 flex justify-end gap-2">
+        <button onClick={onCancelar} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancelar</button>
+        <button disabled={!vendedor} onClick={() => onConfirmar(vendedor, agendado || undefined)}
+          className="rounded-lg bg-forte-700 px-4 py-2 text-sm font-semibold text-white hover:bg-forte-600 disabled:opacity-50">Enviar para vendas</button>
+      </div>
+    </Dialogo>
+  );
+}
 
 function DialogoNovo({ funil, onFechar, onAviso }: { funil: string; onFechar: () => void; onAviso: (m: string) => void }) {
   const router = useRouter();

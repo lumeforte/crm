@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { agora as momentoAtual } from "@/lib/formato";
+import { agoraDaRequisicao } from "@/lib/tempo";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
@@ -41,6 +41,9 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
       .eq("funil_id", funil),
     supabase.from("motivos_perda").select("id, nome").order("ordem"),
   ]);
+  const { data: vendedores } = funil === "leads"
+    ? await supabase.from("perfis").select("id, nome").eq("ativo", true).in("papel", ["vendedor", "gestor", "admin"]).order("nome")
+    : { data: [] };
 
   const cards: CardQuadro[] = (posicoes ?? []).map((p) => {
     const c = p.card as unknown as {
@@ -66,7 +69,7 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
   });
 
   // momento da requisição: base para "dias sem contato" (mesmo valor no servidor e no navegador)
-  const agora = momentoDaRequisicao();
+  const agora = await agoraDaRequisicao();
   const podeCriar = (funil === "leads" || funil === "vendas") && !usuario.permissoes.includes("somente.leitura");
 
   return (
@@ -77,14 +80,12 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
         etapas={(etapas ?? []) as EtapaQuadro[]}
         cards={cards}
         motivos={motivos ?? []}
+        vendedores={vendedores ?? []}
+        usuarioId={usuario.id}
         podeCriar={podeCriar}
         somenteLeitura={usuario.permissoes.includes("somente.leitura")}
         agora={agora}
       />
     </>
   );
-}
-
-function momentoDaRequisicao() {
-  return momentoAtual();
 }

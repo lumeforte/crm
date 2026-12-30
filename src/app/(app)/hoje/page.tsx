@@ -3,7 +3,8 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
 import { Cabecalho, Conteudo, Cartao, Carregando, Vazio, Indicador, botao } from "@/components/ui";
-import { agora, DIA_MS, dataHora, brl } from "@/lib/formato";
+import { DIA_MS, dataHora, brl } from "@/lib/formato";
+import { agoraDaRequisicao } from "@/lib/tempo";
 import { alternarTarefa } from "../cards/[id]/actions";
 
 export default function PaginaHoje() {
@@ -17,7 +18,7 @@ function saudacao(h: number) {
 async function MeuDia() {
   const eu = await usuarioAtual();
   const supabase = await supabaseServer();
-  const t = agora();
+  const t = await agoraDaRequisicao();
   const horaBR = new Date(t - 3 * 3600_000);
   const fimDoDia = new Date(Date.UTC(horaBR.getUTCFullYear(), horaBR.getUTCMonth(), horaBR.getUTCDate(), 23, 59, 59) + 3 * 3600_000).toISOString();
   const inicioDoDia = new Date(Date.parse(fimDoDia) - DIA_MS + 1000).toISOString();

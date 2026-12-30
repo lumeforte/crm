@@ -3,12 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
 import { erroAmigavel, type Resultado } from "@/lib/resultado";
+import { lerNumero } from "@/lib/formato";
 
 const t = (f: FormData, k: string) => String(f.get(k) ?? "").trim() || null;
-const n = (f: FormData, k: string) => {
-  const v = String(f.get(k) ?? "").trim().replace(/\./g, "").replace(",", ".");
-  return v ? Number(v) : null;
-};
+const n = (f: FormData, k: string) => lerNumero(String(f.get(k) ?? ""));
 
 export async function salvarEmpresa(f: FormData): Promise<Resultado> {
   const supabase = await supabaseServer();

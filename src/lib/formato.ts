@@ -15,10 +15,6 @@ export const dataHora = (v: string | null | undefined) =>
 
 export const DIA_MS = 86_400_000;
 
-/** Momento atual. Fica aqui, fora dos componentes, para a tela renderizar igual no servidor e no navegador. */
-export function agora() {
-  return Date.now();
-}
 
 export const PAPEIS: Record<string, string> = {
   admin: "Administrador",
@@ -100,3 +96,20 @@ const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julh
 export function dataPorExtenso(d: Date) {
   return `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
 }
+
+/**
+ * Lê um número digitado no jeito brasileiro ou no americano:
+ * "1.250,50" → 1250.5 · "0,95" → 0.95 · "0.95" → 0.95 · "18000" → 18000 · "18.000" → 18000
+ */
+export function lerNumero(texto: string | null | undefined): number | null {
+  let v = String(texto ?? "").trim().replace(/[R$\s]/g, "");
+  if (!v) return null;
+  if (v.includes(",")) v = v.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ""); // "18.000" = dezoito mil
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Número para preencher um campo de formulário: vírgula decimal, sem separador de milhar. */
+export const paraCampo = (v: number | string | null | undefined) =>
+  v === null || v === undefined || v === "" ? "" : String(v).replace(".", ",");

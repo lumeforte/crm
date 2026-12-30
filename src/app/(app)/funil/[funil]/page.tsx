@@ -1,15 +1,23 @@
 import { Suspense } from "react";
+import { agora as momentoAtual } from "@/lib/formato";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
-import { Topo } from "@/components/topo";
+import { Cabecalho, Carregando } from "@/components/ui";
 import { Quadro, type CardQuadro, type EtapaQuadro } from "./quadro";
 
 const FUNIS_VALIDOS = ["leads", "vendas", "engenharia", "posvenda"];
+const NOMES: Record<string, string> = { leads: "Leads", vendas: "Vendas", engenharia: "Engenharia", posvenda: "Pós-venda" };
+const DESCRICOES: Record<string, string> = {
+  leads: "Primeiro contato e qualificação. Arraste o card para mudar de etapa; clique no nome para abrir a ficha.",
+  vendas: "Da visita técnica ao contrato assinado.",
+  engenharia: "Projeto, homologação na distribuidora e instalação.",
+  posvenda: "Acompanhamento depois que a usina está ligada.",
+};
 
 export default function PaginaFunil({ params }: PageProps<"/funil/[funil]">) {
   return (
-    <Suspense fallback={<Carregando />}>
+    <Suspense fallback={<Carregando texto="Carregando o funil…" />}>
       <Conteudo params={params} />
     </Suspense>
   );
@@ -63,7 +71,7 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
 
   return (
     <>
-      <Topo usuario={usuario} ativo={funil} />
+      <Cabecalho titulo={`Funil de ${NOMES[funil]}`} subtitulo={DESCRICOES[funil]} />
       <Quadro
         funil={funil}
         etapas={(etapas ?? []) as EtapaQuadro[]}
@@ -77,12 +85,6 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
   );
 }
 
-function Carregando() {
-  return (
-    <div className="flex flex-1 items-center justify-center text-sm text-slate-500">Carregando o funil…</div>
-  );
-}
-
 function momentoDaRequisicao() {
-  return Date.now();
+  return momentoAtual();
 }

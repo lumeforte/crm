@@ -13,7 +13,7 @@ export async function entrar(_: EstadoLogin, form: FormData): Promise<EstadoLogi
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
   if (error) return { erro: "E-mail ou senha incorretos." };
-  redirect("/funil/vendas");
+  redirect("/hoje");
 }
 
 export async function sair() {

@@ -1,6 +1,10 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
+import { ORIGENS } from "@/lib/formato";
+import { Icone } from "@/components/icone";
 import { moverCard, novoCard, registrarAtividade } from "../actions";
 
 export type EtapaQuadro = {
@@ -81,25 +85,26 @@ export function Quadro(props: {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 px-6 py-4">
         <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, telefone ou nº"
-          className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-forte-600" />
+          className="w-full max-w-sm rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-forte-600 focus:ring-2 focus:ring-forte-100" />
+        <span className="text-sm text-slate-500">{visiveis.length} {visiveis.length === 1 ? "cliente" : "clientes"}</span>
         {podeCriar && (
           <button onClick={() => setNovo(true)}
-            className="ml-auto rounded-lg bg-lume-500 px-4 py-2 text-sm font-semibold text-forte-900 hover:bg-lume-400">
-            + Novo cliente
+            className="ml-auto inline-flex items-center gap-2 rounded-lg bg-lume-400 px-4 py-2 text-sm font-semibold text-forte-900 hover:bg-lume-500">
+            <Icone nome="mais" className="h-4 w-4" /> Novo cliente
           </button>
         )}
       </div>
 
       {aviso && (
-        <div role="alert" className="mx-4 mb-2 flex items-center justify-between rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+        <div role="alert" className="mx-6 mb-3 flex items-center justify-between rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
           {aviso}
           <button onClick={() => setAviso(null)} className="ml-4 font-semibold">Fechar</button>
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 snap-x gap-3 overflow-x-auto px-4 pb-4">
+      <div className="flex min-h-0 flex-1 snap-x gap-4 overflow-x-auto px-6 pb-6">
         {etapas.map((etapa) => {
           const lista = visiveis.filter((c) => c.etapaId === etapa.id);
           const total = lista.reduce((s, c) => s + (c.valor ?? 0), 0);
@@ -108,20 +113,25 @@ export function Quadro(props: {
             <section key={etapa.id}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => soltar(etapa)}
-              className={`flex w-72 shrink-0 snap-start flex-col rounded-xl border border-slate-200 border-t-4 ${estilo} bg-slate-50`}>
-              <header className="px-3 pb-2 pt-3">
+              className={`flex w-80 shrink-0 snap-start flex-col rounded-xl border border-slate-200 border-t-4 ${estilo} bg-slate-100/70`}>
+              <header className="px-4 pb-3 pt-3.5">
                 <div className="flex items-baseline justify-between">
                   <h2 className="text-sm font-semibold text-forte-900">{etapa.nome}</h2>
                   <span className="text-xs text-slate-500">{lista.length}</span>
                 </div>
                 <p className="text-xs text-slate-500">{brl(total)}</p>
-                {etapa.instrucao && <p className="mt-1.5 text-xs leading-snug text-slate-600">{etapa.instrucao}</p>}
+                {etapa.instrucao && <p className="mt-1.5 line-clamp-2 text-xs leading-snug text-slate-500" title={etapa.instrucao}>{etapa.instrucao}</p>}
               </header>
-              <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+              <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-3 pb-3">
                 {lista.map((c) => (
                   <CartaoCliente key={c.id} card={c} etapa={etapa} agora={agora} somenteLeitura={somenteLeitura}
                     onArrastar={() => setArrastando(c.id)} onAviso={setAviso} />
                 ))}
+                {lista.length === 0 && (
+                  <p className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-xs text-slate-400">
+                    {somenteLeitura ? "Nenhum cliente" : "Arraste um card para cá"}
+                  </p>
+                )}
               </div>
             </section>
           );
@@ -158,9 +168,11 @@ function CartaoCliente({ card, etapa, agora, somenteLeitura, onArrastar, onAviso
 
   return (
     <article draggable={!somenteLeitura} onDragStart={onArrastar}
-      className={`cursor-grab rounded-lg border bg-white p-3 shadow-sm active:cursor-grabbing ${atrasado ? "border-red-300" : "border-slate-200"}`}>
+      className={`cursor-grab rounded-lg border bg-white p-3.5 shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing ${atrasado ? "border-red-300" : "border-slate-200"}`}>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-semibold leading-snug text-forte-900">{card.cliente}</h3>
+        <Link href={`/cards/${card.id}`} draggable={false} className="text-sm font-semibold leading-snug text-forte-900 hover:text-forte-600 hover:underline">
+          {card.cliente}
+        </Link>
         <span className="shrink-0 text-xs text-slate-400">#{card.numero}</span>
       </div>
       <div className="mt-1 flex items-center justify-between text-xs text-slate-600">
@@ -242,12 +254,9 @@ function DialogoMover({ pendente, motivos, onCancelar, onConfirmar }: {
   );
 }
 
-const ORIGENS = [
-  ["site", "Site"], ["whatsapp", "WhatsApp"], ["instagram", "Instagram"], ["indicacao", "Indicação"],
-  ["anuncio", "Anúncio"], ["loja", "Loja"], ["prospeccao", "Prospecção"], ["outro", "Outro"],
-];
 
 function DialogoNovo({ funil, onFechar, onAviso }: { funil: string; onFechar: () => void; onAviso: (m: string) => void }) {
+  const router = useRouter();
   const [enviando, iniciar] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
 
@@ -255,7 +264,7 @@ function DialogoNovo({ funil, onFechar, onAviso }: { funil: string; onFechar: ()
     <Dialogo titulo="Novo cliente" onFechar={onFechar}>
       <form action={(form) => iniciar(async () => {
         const r = await novoCard(funil, form);
-        if (r.ok) onFechar(); else { setErro(r.erro); onAviso(r.erro); }
+        if (r.ok) { onFechar(); router.refresh(); } else { setErro(r.erro); onAviso(r.erro); }
       })} className="space-y-3">
         <Campo nome="nome" rotulo="Nome" obrigatorio />
         <Campo nome="telefone" rotulo="Telefone / WhatsApp" tipo="tel" obrigatorio />

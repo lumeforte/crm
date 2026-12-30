@@ -20,7 +20,7 @@ await db.exec(`
   grant execute on all functions in schema auth to authenticated, anon;
   alter default privileges in schema public grant execute on functions to authenticated, anon;
 `);
-for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql"]) {
+for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql"]) {
   await db.exec(readFileSync(`${MIG}/${f}`, "utf8"));
 }
 
@@ -107,9 +107,13 @@ await espera("atividade atualiza último contato", async () => {
 await espera("vendedor NÃO consegue virar admin", async () => como("vendA", `update perfis set papel='admin' where id=$1`, [U.vendA]), true, "permissão");
 await espera("vendedor pode mudar o próprio telefone", async () => como("vendA", `update perfis set telefone='1' where id=$1`, [U.vendA]));
 await espera("admin promove vendedor B a gestor", async () => como("admin", `update perfis set papel='gestor' where id=$1`, [U.vendB]));
-await espera("vendedor NÃO lê configurações", async () => {
+await espera("vendedor lê as metas e premissas (para a proposta)", async () => {
   const r = await como("vendA", `select count(*)::int n from config`);
-  if (r.rows[0].n !== 0) throw new Error("leu config");
+  if (r.rows[0].n < 2) throw new Error("não leu config");
+});
+await espera("vendedor NÃO altera as configurações", async () => {
+  const r = await como("vendA", `update config set valor = '{}'::jsonb returning chave`);
+  if (r.rows.length) throw new Error("alterou config");
 });
 await espera("vendedor NÃO exclui card", async () => {
   const r = await como("vendA", `delete from cards where id=$1 returning id`, [card.id]);

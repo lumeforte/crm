@@ -3,11 +3,22 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /** Renova a sessão a cada requisição e manda para o login quem não está autenticado. */
 export async function atualizarSessao(request: NextRequest) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const chave = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !chave) {
+    const faltando = [!url && "NEXT_PUBLIC_SUPABASE_URL", !chave && "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"].filter(Boolean);
+    return new NextResponse(
+      `Configuração incompleta: faltam as variáveis ${faltando.join(" e ")}. ` +
+        "Na Vercel: Settings → Environment Variables. Depois faça um novo deploy (Deployments → ⋯ → Redeploy).",
+      { status: 500, headers: { "content-type": "text/plain; charset=utf-8" } },
+    );
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    url,
+    chave,
     {
       cookies: {
         getAll: () => request.cookies.getAll(),

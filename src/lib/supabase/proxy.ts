@@ -32,7 +32,8 @@ export async function atualizarSessao(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const logado = !!data?.claims;
-  const publica = request.nextUrl.pathname.startsWith("/login");
+  const caminho = request.nextUrl.pathname;
+  const publica = ["/login", "/auth/", "/esqueci-senha"].some((p) => caminho.startsWith(p));
 
   if (!logado && !publica) {
     const url = request.nextUrl.clone();

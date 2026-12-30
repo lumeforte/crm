@@ -14,15 +14,13 @@ await db.exec(`
   create schema storage;
   create table storage.buckets (id text primary key, name text, public boolean);
 `);
-// Como no Supabase: permissões padrão dadas ANTES das migrações (as migrações podem revogar)
+// Como num projeto novo do Supabase (tabelas sem acesso automático): permissões padrão dadas ANTES das migrações (as migrações podem revogar)
 await db.exec(`
   grant usage on schema public, auth to authenticated, anon;
   grant execute on all functions in schema auth to authenticated, anon;
-  alter default privileges in schema public grant all on tables to authenticated, anon;
-  alter default privileges in schema public grant all on sequences to authenticated, anon;
   alter default privileges in schema public grant execute on functions to authenticated, anon;
 `);
-for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql"]) {
+for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql"]) {
   await db.exec(readFileSync(`${MIG}/${f}`, "utf8"));
 }
 
@@ -142,6 +140,7 @@ await espera("vendedor NÃO vê cliente de outro card", async () => {
 
 
 await espera("visitante sem login NÃO executa funções do banco", () => como("anon_", `select public.pode('config.editar')`), true, "permission denied");
+await espera("visitante sem login NÃO lê tabelas", () => como("anon_", "select * from clientes"), true, "permission denied");
 
 console.log(`\n${ok} passaram, ${falhas} falharam`);
 process.exit(falhas ? 1 : 0);

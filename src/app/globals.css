@@ -20,3 +20,7 @@ body {
   background: #f6f7f7;
   color: #10201f;
 }
+
+/* rola quando precisa, mas sem a barra cinza (menu lateral) */
+.sem-barra { scrollbar-width: none; }
+.sem-barra::-webkit-scrollbar { display: none; }

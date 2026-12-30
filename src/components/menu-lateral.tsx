@@ -43,16 +43,16 @@ export function MenuLateral({ rodape }: { rodape: ReactNode }) {
 
   const conteudo = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between px-5 py-5">
+      <div className="flex items-center justify-between px-5 py-4">
         <Marca claro />
         <button onClick={() => setAberto(false)} className="rounded-md p-1 text-forte-100 hover:bg-white/10 md:hidden" aria-label="Fechar menu">
           <Icone nome="fechar" />
         </button>
       </div>
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
+      <nav className="sem-barra min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3">
         {GRUPOS.map((g, i) => (
           <div key={i}>
-            {g.titulo && <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-forte-100/60">{g.titulo}</p>}
+            {g.titulo && <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-forte-100/60">{g.titulo}</p>}
             <ul className="space-y-0.5">
               {g.itens.map((it) => (
                 <li key={it.href}>
@@ -80,7 +80,7 @@ export function MenuLateral({ rodape }: { rodape: ReactNode }) {
         <Marca claro />
       </div>
 
-      <aside className="hidden w-60 shrink-0 bg-forte-900 md:block print:hidden">{conteudo}</aside>
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 bg-forte-900 md:block print:hidden">{conteudo}</aside>
 
       {aberto && (
         <div className="fixed inset-0 z-40 md:hidden" onClick={() => setAberto(false)}>
@@ -100,7 +100,7 @@ function ItemAtual({ item, onClick }: { item: Item; onClick: () => void }) {
 function ItemMenu({ item, ativo, onClick }: { item: Item; ativo: boolean; onClick: () => void }) {
   return (
     <Link href={item.href} onClick={onClick}
-      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+      className={`flex items-center gap-3 rounded-lg px-3 py-[7px] text-sm font-medium transition-colors ${
         ativo ? "bg-lume-400 text-forte-900" : "text-forte-100 hover:bg-white/10 hover:text-white"}`}>
       <Icone nome={item.icone} />
       {item.rotulo}

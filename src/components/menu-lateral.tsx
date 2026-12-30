@@ -31,6 +31,8 @@ const GRUPOS: { titulo?: string; itens: Item[] }[] = [
     titulo: "Gestão",
     itens: [
       { href: "/relatorios", rotulo: "Relatórios", icone: "relatorios" },
+      { href: "/financeiro", rotulo: "Financeiro", icone: "dinheiro" },
+      { href: "/compras", rotulo: "Compras", icone: "caixa" },
       { href: "/equipe", rotulo: "Equipe", icone: "equipe" },
       { href: "/configuracoes", rotulo: "Configurações", icone: "config" },
     ],

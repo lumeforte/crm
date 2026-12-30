@@ -3,7 +3,7 @@ import { Cabecalho, Carregando, SemPermissao } from "@/components/ui";
 import { usuarioAtual } from "@/lib/auth";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PREMISSAS_PADRAO, type Premissas } from "@/lib/solar";
-import { FormPropostaRapida } from "./form";
+import { FormPropostaRapida, type KitOpcao } from "./form";
 
 export default function PaginaNovaProposta(props: PageProps<"/propostas/nova">) {
   return (
@@ -20,10 +20,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/propostas/
   if (eu.permissoes.includes("somente.leitura")) return <div className="px-6 md:px-10"><SemPermissao /></div>;
 
   const supabase = await supabaseServer();
-  const [{ data: cfg }, { data: cards }] = await Promise.all([
+  const [{ data: cfg }, { data: cards }, { data: kits }] = await Promise.all([
     supabase.from("config").select("valor").eq("chave", "premissas_solar").maybeSingle(),
     supabase.from("cards").select("id, numero, conta_luz, cliente:clientes(nome, telefone)")
       .eq("situacao", "aberto").order("criado_em", { ascending: false }).limit(300),
+    supabase.rpc("kits_para_proposta"),
   ]);
   const premissas: Premissas = { ...PREMISSAS_PADRAO, ...((cfg?.valor as Partial<Premissas>) ?? {}) };
   const clientes = (cards ?? []).map((c) => {
@@ -32,5 +33,5 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/propostas/
   });
   const inicial = typeof card === "string" && clientes.some((c) => c.id === card) ? card : null;
 
-  return <FormPropostaRapida premissas={premissas} clientes={clientes} cardInicial={inicial} />;
+  return <FormPropostaRapida premissas={premissas} clientes={clientes} cardInicial={inicial} kits={(kits ?? []) as KitOpcao[]} />;
 }

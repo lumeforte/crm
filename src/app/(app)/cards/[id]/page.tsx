@@ -6,6 +6,7 @@ import { usuarioAtual } from "@/lib/auth";
 import { Cabecalho, Cartao, Carregando, Campo, Selecao, AreaTexto, Selo, Vazio, botao, Indicador, TabelaSimples } from "@/components/ui";
 import { FormAcao, BotaoEnviar } from "@/components/form-acao";
 import { Icone } from "@/components/icone";
+import { BotaoExcluirCard } from "./excluir";
 import { brl, numero, data, dataHora, ORIGENS, SITUACAO, STATUS_DOC, TIPOS_ATIVIDADE, DIA_MS } from "@/lib/formato";
 import { agoraDaRequisicao } from "@/lib/tempo";
 import { PREMISSAS_PADRAO, type Premissas } from "@/lib/solar";
@@ -96,12 +97,13 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
             <span>Responsável: {responsavel?.nome ?? "—"}</span>
           </span>
         }
-        acoes={foneBR && (
+        acoes={
           <>
-            <a href={`tel:+${foneBR}`} className={botao.secundario}><Icone nome="telefone" className="h-4 w-4" /> Ligar</a>
-            <a href={`https://wa.me/${foneBR}`} target="_blank" rel="noopener noreferrer" className={botao.primario}>WhatsApp</a>
+            {eu.permissoes.includes("cards.excluir") && <BotaoExcluirCard id={id} nome={cliente.nome} />}
+            {foneBR && <a href={`tel:+${foneBR}`} className={botao.secundario}><Icone nome="telefone" className="h-4 w-4" /> Ligar</a>}
+            {foneBR && <a href={`https://wa.me/${foneBR}`} target="_blank" rel="noopener noreferrer" className={botao.primario}>WhatsApp</a>}
           </>
-        )}
+        }
       />
 
       <nav className="mx-6 mt-2 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-areia-100 p-1 md:mx-10">

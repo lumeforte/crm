@@ -35,6 +35,9 @@ export async function salvarMetas(f: FormData): Promise<Resultado> {
     faturamento_mensal_vendedor: n(f, "faturamento_mensal_vendedor") ?? 0,
     ligacoes_dia: n(f, "ligacoes_dia") ?? 0,
     propostas_dia: n(f, "propostas_dia") ?? 0,
+    visitas_dia: n(f, "visitas_dia") ?? 0,
+    followups_dia: n(f, "followups_dia") ?? 0,
+    prospeccoes_dia: n(f, "prospeccoes_dia") ?? 0,
   }, "Metas salvas.");
 }
 
@@ -84,4 +87,24 @@ export async function salvarMembro(id: string, f: FormData): Promise<Resultado> 
   if (error) return { ok: false, erro: /Sem permissão/.test(error.message) ? "Só o administrador muda papel, unidade ou acesso." : erroAmigavel(error.message) };
   revalidatePath("/equipe");
   return { ok: true, mensagem: "Salvo." };
+}
+
+/** Gera uma chave nova para receber leads (a antiga para de funcionar). Mostra a chave uma única vez. */
+export async function gerarChaveLeads(f: FormData): Promise<Resultado & { link?: string }> {
+  const { randomBytes, createHash } = await import("node:crypto");
+  const chave = randomBytes(24).toString("hex");
+  const supabase = await supabaseServer();
+  const { error } = await supabase.from("config").update({
+    valor: {
+      chave_sha256: createHash("sha256").update(chave, "utf8").digest("hex"),
+      unidade_id: t(f, "unidade_id"),
+      gerada_em: new Date().toISOString(),
+    },
+  }).eq("chave", "integracao_leads");
+  if (error) return { ok: false, erro: erroAmigavel(error.message) };
+  const { headers } = await import("next/headers");
+  const h = await headers();
+  const origem = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  revalidatePath("/configuracoes");
+  return { ok: true, link: `${origem}/api/leads?chave=${chave}` };
 }

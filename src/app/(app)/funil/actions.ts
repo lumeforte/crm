@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
 
 import { erroAmigavel, type Resultado } from "@/lib/resultado";
+import { avisoConflito } from "@/lib/agenda";
 import { lerNumero } from "@/lib/formato";
 export type { Resultado };
 
@@ -57,5 +58,6 @@ export async function enviarParaVendas(cardId: string, vendedorId: string, agend
   });
   if (error) return { ok: false, erro: erroAmigavel(error.message) };
   revalidatePath("/", "layout");
-  return { ok: true };
+  const conflito = await avisoConflito(supabase, vendedorId, agendadoEm ? `${agendadoEm}:00-03:00` : null, cardId);
+  return { ok: true, mensagem: conflito ?? undefined };
 }

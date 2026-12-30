@@ -4,6 +4,7 @@ import { usuarioAtual } from "@/lib/auth";
 import { Cabecalho, Conteudo, Cartao, Carregando, Campo, botao, estiloCampo, SemPermissao } from "@/components/ui";
 import { FormAcao, BotaoEnviar } from "@/components/form-acao";
 import { PREMISSAS_PADRAO, type Premissas } from "@/lib/solar";
+import { IntegracaoLeads } from "./integracao-leads";
 import { salvarEmpresa, salvarMetas, salvarPremissas, novaUnidade, salvarEtapa } from "./actions";
 
 export default function PaginaConfiguracoes() {
@@ -30,9 +31,13 @@ async function Configuracoes() {
   const metas = (cfg?.find((c) => c.chave === "metas")?.valor ?? {}) as Record<string, number>;
   const p: Premissas = { ...PREMISSAS_PADRAO, ...((cfg?.find((c) => c.chave === "premissas_solar")?.valor as Partial<Premissas>) ?? {}) };
   const pct = (v: number) => Math.round(v * 1000) / 10;
+  const integracao = (cfg?.find((c) => c.chave === "integracao_leads")?.valor ?? {}) as { gerada_em?: string; unidade_id?: string };
 
   return (
     <Conteudo largo>
+      <Cartao titulo="Receber leads do site e de anúncios">
+        <IntegracaoLeads unidades={unidades ?? []} geradaEm={integracao.gerada_em ?? null} unidadeAtual={integracao.unidade_id ?? null} />
+      </Cartao>
       <div className="grid gap-6 xl:grid-cols-2">
         <Cartao titulo="Empresa">
           <FormAcao acao={salvarEmpresa} className="space-y-3">
@@ -56,8 +61,11 @@ async function Configuracoes() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <Campo rotulo="Faturamento mensal da unidade (R$)" nome="faturamento_mensal_unidade" valor={metas.faturamento_mensal_unidade} />
                 <Campo rotulo="Faturamento mensal por vendedor (R$)" nome="faturamento_mensal_vendedor" valor={metas.faturamento_mensal_vendedor} />
-                <Campo rotulo="Contatos por dia (por pessoa)" nome="ligacoes_dia" valor={metas.ligacoes_dia} />
-                <Campo rotulo="Propostas por dia (por vendedor)" nome="propostas_dia" valor={metas.propostas_dia} />
+                <Campo rotulo="Ligações por dia" nome="ligacoes_dia" valor={metas.ligacoes_dia} />
+                <Campo rotulo="Propostas por dia" nome="propostas_dia" valor={metas.propostas_dia} />
+                <Campo rotulo="Visitas por dia" nome="visitas_dia" valor={metas.visitas_dia} />
+                <Campo rotulo="Follow-ups por dia" nome="followups_dia" valor={metas.followups_dia} />
+                <Campo rotulo="Prospecções por dia" nome="prospeccoes_dia" valor={metas.prospeccoes_dia} />
               </div>
               <div className="flex justify-end"><BotaoEnviar className={botao.primario}>Salvar metas</BotaoEnviar></div>
             </FormAcao>

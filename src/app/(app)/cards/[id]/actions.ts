@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
 import { erroAmigavel, type Resultado } from "@/lib/resultado";
+import { avisoConflito } from "@/lib/agenda";
 import { calcularProposta, PREMISSAS_PADRAO, type Premissas } from "@/lib/solar";
 import { dataPorExtenso, reaisPorExtenso, brl, numero, lerNumero } from "@/lib/formato";
 
@@ -54,10 +55,11 @@ export async function salvarNegocio(cardId: string, f: FormData): Promise<Result
   };
   const resp = texto(f, "responsavel_id");
   if (resp) dados.responsavel_id = resp;
-  const { error } = await supabase.from("cards").update(dados).eq("id", cardId);
+  const { data: salvo, error } = await supabase.from("cards").update(dados).eq("id", cardId).select("responsavel_id").single();
   if (error) return { ok: false, erro: erroAmigavel(error.message) };
   atualizar(cardId);
-  return { ok: true, mensagem: "Negócio atualizado." };
+  const conflito = await avisoConflito(supabase, salvo.responsavel_id, dados.agendado_em as string | null, cardId);
+  return { ok: true, mensagem: conflito ? `Negócio atualizado. ${conflito}` : "Negócio atualizado." };
 }
 
 export async function registrarContato(cardId: string, f: FormData): Promise<Resultado> {
@@ -212,4 +214,12 @@ export async function gerarContrato(cardId: string, f: FormData): Promise<Result
   atualizar(cardId);
   revalidatePath("/contratos");
   return { ok: true, id: data.id, mensagem: "Contrato gerado." };
+}
+
+export async function excluirCard(cardId: string): Promise<Resultado> {
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("excluir_card", { p_card: cardId });
+  if (error) return { ok: false, erro: /contrato assinado/.test(error.message) ? "Este cliente tem contrato assinado e não pode ser excluído. Marque como perdido, se for o caso." : erroAmigavel(error.message) };
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

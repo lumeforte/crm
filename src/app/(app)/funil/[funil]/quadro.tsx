@@ -29,6 +29,7 @@ export type CardQuadro = {
   cliente: string;
   telefone: string | null;
   responsavel: string | null;
+  responsavelId?: string | null;
 };
 
 type Pendente = { card: CardQuadro; etapa: EtapaQuadro };
@@ -59,16 +60,26 @@ export function Quadro(props: {
   const [novo, setNovo] = useState(false);
   const [busca, setBusca] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [vendedor, setVendedor] = useState("");
   const [, iniciar] = useTransition();
 
   // mantém a lista em dia quando o servidor manda dados novos
   const [base, setBase] = useState(props.cards);
   if (base !== props.cards) { setBase(props.cards); setCards(props.cards); }
 
+  const equipe = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of cards) if (c.responsavelId) m.set(c.responsavelId, c.responsavel ?? "Sem nome");
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [cards]);
+
   const visiveis = useMemo(() => {
     const t = busca.trim().toLowerCase();
-    return t ? cards.filter((c) => `${c.cliente} ${c.telefone ?? ""} ${c.numero}`.toLowerCase().includes(t)) : cards;
-  }, [cards, busca]);
+    return cards.filter((c) =>
+      (!vendedor || c.responsavelId === vendedor || c.id.startsWith("novo-")) &&
+      (!t || `${c.cliente} ${c.telefone ?? ""} ${c.numero}`.toLowerCase().includes(t)));
+  }, [cards, busca, vendedor]);
 
   function aplicar(card: CardQuadro, etapa: EtapaQuadro, motivo?: string, data?: string) {
     const anterior = cards;
@@ -97,6 +108,13 @@ export function Quadro(props: {
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, telefone ou nº"
             className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm shadow-sm outline-none focus:border-forte-600 focus:ring-2 focus:ring-forte-100" />
         </label>
+        {equipe.length > 1 && (
+          <select value={vendedor} onChange={(e) => setVendedor(e.target.value)} aria-label="Filtrar por vendedor"
+            className="rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-sm shadow-sm outline-none focus:border-forte-600 focus:ring-2 focus:ring-forte-100">
+            <option value="">Toda a equipe</option>
+            {equipe.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+          </select>
+        )}
         <span className="rounded-full bg-white px-2.5 py-1 text-xs font-medium text-slate-600 shadow-sm ring-1 ring-black/5">
           {visiveis.length} {visiveis.length === 1 ? "cliente" : "clientes"} · {brl(visiveis.reduce((t, c) => t + (c.valor ?? 0), 0))}
         </span>
@@ -108,6 +126,12 @@ export function Quadro(props: {
         )}
       </div>
 
+      {info && (
+        <div role="status" className="mx-6 mb-4 flex items-center justify-between rounded-xl bg-lume-50 px-4 py-2.5 text-sm text-lume-600 ring-1 ring-lume-100 md:mx-10">
+          {info}
+          <button onClick={() => setInfo(null)} className="ml-4 font-semibold">Fechar</button>
+        </div>
+      )}
       {aviso && (
         <div role="alert" className="mx-6 mb-4 flex items-center justify-between rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-800 ring-1 ring-red-100 md:mx-10">
           {aviso}
@@ -161,6 +185,7 @@ export function Quadro(props: {
             iniciar(async () => {
               const r = await enviarParaVendas(card.id, vendedor, agendado);
               if (!r.ok) { setCards(anterior); setAviso(r.erro); }
+              else if (r.mensagem) setInfo(r.mensagem);
             });
           }} />
       )}

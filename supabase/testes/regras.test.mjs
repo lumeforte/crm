@@ -20,7 +20,7 @@ await db.exec(`
   grant execute on all functions in schema auth to authenticated, anon;
   alter default privileges in schema public grant execute on functions to authenticated, anon;
 `);
-for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql", "20261231000008_ranking.sql"]) {
+for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql", "20261231000008_ranking.sql", "20261231000009_contagens.sql", "20261231000010_agenda.sql", "20261231000011_excluir_card.sql", "20261231000012_assinatura.sql", "20261231000013_receber_leads.sql", "20261231000014_compras_financeiro.sql"]) {
   await db.exec(readFileSync(`${MIG}/${f}`, "utf8"));
 }
 
@@ -189,6 +189,131 @@ await espera("gestor vê o valor de todos no ranking", async () => {
   if (Number(r.find((x) => x.perfil_id === U.vendA)?.total) !== 20000) throw new Error(JSON.stringify(r));
 });
 await espera("anônimo não vê ranking", async () => como("anon_", `select * from ranking_vendedores(current_date - 30, current_date)`), true);
+
+// contagens do dia
+await espera("vendedor registra +1 visita", async () => como("vendA", `insert into contagens (tipo) values ('visita')`));
+await espera("vendedor não registra em nome de outro", async () => como("vendA", `insert into contagens (autor_id, tipo) values ($1, 'visita')`, [U.sdr]), true);
+await espera("vendedor B não vê as contagens do A", async () => {
+  const r = await como("vendB", `select count(*)::int n from contagens`);
+  if (r.rows[0].n !== 0) throw new Error("viu");
+});
+await espera("vendedor desfaz (−1) a própria contagem", async () => {
+  const r = await como("vendA", `delete from contagens where tipo='visita' returning id`);
+  if (r.rows.length !== 1) throw new Error("não apagou");
+});
+await espera("somente leitura não registra contagem", async () => como("leitura", `insert into contagens (tipo) values ('ligacao')`), true);
+
+// conflito de agenda
+await espera("acha conflito de horário do mesmo vendedor", async () => {
+  const c2 = (await como("vendA", `select criar_lead('Agenda X','11900000000','vendas') id`)).rows[0].id;
+  await como("vendA", `update cards set agendado_em = '2027-01-10 14:00-03' where id=$1`, [c2]);
+  const r = await como("sdr", `select * from conflitos_agenda($1, '2027-01-10 14:30-03')`, [U.vendA]);
+  if (r.rows.length !== 1 || r.rows[0].cliente !== "Agenda X") throw new Error(JSON.stringify(r.rows));
+  const r2 = await como("sdr", `select * from conflitos_agenda($1, '2027-01-10 16:00-03')`, [U.vendA]);
+  if (r2.rows.length !== 0) throw new Error("conflito falso");
+});
+
+// excluir card
+await espera("vendedor não exclui card", async () => {
+  const id = (await como("vendA", `select criar_lead('Excluir Y','11911111111','leads') id`)).rows[0].id;
+  globalThis.cardExcluir = id;
+  await como("vendA", `select excluir_card($1)`, [id]);
+}, true, "permissão");
+await espera("admin exclui card e o cliente sem outros cards", async () => {
+  await como("admin", `select excluir_card($1)`, [globalThis.cardExcluir]);
+  const r = await db.query(`select (select count(*)::int from cards where id=$1) c, (select count(*)::int from clientes where nome='Excluir Y') cl`, [globalThis.cardExcluir]);
+  if (r.rows[0].c !== 0 || r.rows[0].cl !== 0) throw new Error(JSON.stringify(r.rows));
+});
+
+// assinatura eletrônica
+{
+  const cid = (await como("vendA", `select criar_lead('Assina Z','11922222222','vendas') id`)).rows[0].id;
+  const mod = (await db.query(`select id from contrato_modelos where ativo limit 1`)).rows[0].id;
+  const ct = (await como("vendA", `insert into contratos (card_id, modelo_id, dados) values ($1,$2,'{"cliente":{"documento":"123.456.789-09"}}') returning id`, [cid, mod])).rows[0].id;
+  let token;
+  await espera("vendedor gera link de assinatura", async () => {
+    token = (await como("vendA", `insert into assinaturas (contrato_id, texto_sha256) values ($1,'abc') returning token`, [ct])).rows[0].token;
+    if (token.length !== 64) throw new Error("token curto");
+  });
+  await espera("vendedor B não vê o link do A", async () => {
+    const r = await como("vendB", `select count(*)::int n from assinaturas where contrato_id=$1`, [ct]);
+    if (r.rows[0].n !== 0) throw new Error("viu");
+  });
+  await espera("anônimo não lê a tabela de assinaturas", async () => como("anon_", `select * from assinaturas`), true);
+  await espera("anônimo abre o contrato pelo token", async () => {
+    const r = await como("anon_", `select * from contrato_para_assinar($1)`, [token]);
+    if (r.rows[0]?.situacao !== "pendente") throw new Error(JSON.stringify(r.rows));
+  });
+  await espera("token errado não abre nada", async () => {
+    const r = await como("anon_", `select * from contrato_para_assinar($1)`, ["0".repeat(64)]);
+    if (r.rows.length) throw new Error("abriu");
+  });
+  await espera("CPF diferente não assina", async () => como("anon_", `select assinar_contrato($1,'Fulano de Tal','111.111.111-11','1.2.3.4','teste')`, [token]), true, "não confere");
+  await espera("cliente assina com o CPF do contrato", async () => {
+    await como("anon_", `select assinar_contrato($1,'Fulano de Tal','12345678909','1.2.3.4','teste')`, [token]);
+    const r = await db.query(`select status, pdf_sha256 from contratos where id=$1`, [ct]);
+    if (r.rows[0].status !== "assinado" || r.rows[0].pdf_sha256 !== "abc") throw new Error(JSON.stringify(r.rows));
+  });
+  await espera("não assina duas vezes", async () => como("anon_", `select assinar_contrato($1,'Fulano de Tal','12345678909','1.2.3.4','x')`, [token]), true, "já foi assinado");
+  await espera("contrato assinado não muda", async () => como("admin", `update contratos set dados='{}' where id=$1`, [ct]), true, "não pode ser alterado");
+}
+
+// leads automáticos
+await db.query(`update config set valor = jsonb_build_object('chave_sha256', encode(sha256(convert_to('segredo-teste','UTF8')),'hex'), 'unidade_id', $1::text) where chave='integracao_leads'`, [un.id]);
+await espera("chave errada não cria lead", async () => como("anon_", `select receber_lead('errada','Site Um','11955550000')`), true, "Chave inválida");
+await espera("site cria lead com a chave certa", async () => {
+  const id = (await como("anon_", `select receber_lead('segredo-teste','Site Um','(11) 95555-0000','a@b.com','anuncio','quero orçamento') id`)).rows[0].id;
+  const r = await db.query(`select c.origem, c.unidade_id, cp.funil_id from cards c join card_posicoes cp on cp.card_id=c.id where c.id=$1`, [id]);
+  if (r.rows[0]?.funil_id !== "leads" || r.rows[0].origem !== "anuncio" || r.rows[0].unidade_id !== un.id) throw new Error(JSON.stringify(r.rows));
+  globalThis.leadSite = id;
+});
+await espera("mesmo telefone não duplica", async () => {
+  const id = (await como("anon_", `select receber_lead('segredo-teste','Site Um de novo','11955550000') id`)).rows[0].id;
+  if (id !== globalThis.leadSite) throw new Error("duplicou");
+});
+await espera("SDR da unidade vê o lead do site", async () => {
+  const r = await como("sdr", `select count(*)::int n from cards where id=$1`, [globalThis.leadSite]);
+  if (r.rows[0].n !== 1) throw new Error("não viu");
+});
+
+// compras e financeiro
+await espera("vendedor não cadastra fornecedor", async () => como("vendA", `insert into fornecedores (nome) values ('X')`), true);
+await espera("admin cadastra fornecedor e kit", async () => {
+  const f = (await como("admin", `insert into fornecedores (nome) values ('Distribuidora Teste') returning id`)).rows[0].id;
+  await como("admin", `insert into kits (nome, fornecedor_id, qtd_modulos, modulo_w, inversor, custo, preco_sugerido) values ('Kit 10',$1,10,600,'Inv 5k',9000,16000)`, [f]);
+});
+await espera("vendedor não lê a tabela de kits (custo)", async () => {
+  const r = await como("vendA", `select count(*)::int n from kits`);
+  if (r.rows[0].n !== 0) throw new Error("viu custo");
+});
+await espera("vendedor vê kits para proposta sem custo", async () => {
+  const r = await como("vendA", `select * from kits_para_proposta()`);
+  if (r.rows.length !== 1 || "custo" in r.rows[0] || Number(r.rows[0].preco_sugerido) !== 16000) throw new Error(JSON.stringify(r.rows));
+});
+{
+  const venda = (await db.query(`select id, responsavel_id from cards where situacao='ganho' and valor > 0 order by fechado_em desc limit 1`)).rows[0];
+  await espera("vendedor não lança custo de obra", async () => como("vendA", `insert into custos_obra (card_id, categoria, valor) values ($1,'kit',100)`, [venda.id]), true);
+  await espera("admin lança custo e vê margem", async () => {
+    await como("admin", `insert into custos_obra (card_id, categoria, valor) values ($1,'kit',10000)`, [venda.id]);
+    const r = await como("admin", `select * from margem_obras(current_date - 30, current_date) where card_id=$1`, [venda.id]);
+    const m = r.rows[0];
+    if (!m || Number(m.custos) !== 10000 || Number(m.margem) !== Number(m.valor) - 10000 - Number(m.comissao)) throw new Error(JSON.stringify(r.rows));
+  });
+  await espera("vendedor não vê margem", async () => {
+    const r = await como("vendA", `select count(*)::int n from margem_obras(current_date - 30, current_date)`);
+    if (r.rows[0].n !== 0) throw new Error("viu");
+  });
+  await espera("comissão usa % padrão e % individual", async () => {
+    await como("admin", `insert into comissao_percentuais (perfil_id, pct) values ($1, 5)`, [venda.responsavel_id]);
+    const r = await como("admin", `select * from comissoes_periodo(current_date - 30, current_date) where perfil_id=$1`, [venda.responsavel_id]);
+    if (Number(r.rows[0].pct) !== 5 || Number(r.rows[0].comissao) !== Math.round(Number(r.rows[0].total) * 5) / 100) throw new Error(JSON.stringify(r.rows));
+  });
+  await espera("vendedor só vê a própria comissão", async () => {
+    const r = await como("vendB", `select perfil_id from comissoes_periodo(current_date - 365, current_date)`);
+    if (r.rows.some((x) => x.perfil_id !== U.vendB)) throw new Error("viu de outro");
+  });
+  await espera("vendedor não muda o próprio %", async () => como("vendA", `insert into comissao_percentuais (perfil_id, pct) values ($1, 50) on conflict (perfil_id) do update set pct=50`, [U.vendA]), true);
+}
 
 console.log(`\n${ok} passaram, ${falhas} falharam`);
 process.exit(falhas ? 1 : 0);

@@ -26,6 +26,12 @@ const CAMINHOS: Record<string, string> = {
   sol: "M12 3v2m0 14v2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M3 12h2m14 0h2M5.6 18.4 7 17m10-10 1.4-1.4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z",
   calendario: "M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z",
   seta: "M5 12h14m-6-6 6 6-6 6",
+  casa: "M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10",
+  lixo: "M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13",
+  cadeado: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v10H6z",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  caixa: "M3 7l9-4 9 4-9 4-9-4Zm0 0v10l9 4 9-4V7M12 11v10",
+  assinatura: "M3 17c3-1 4-6 6-6s1 5 3 5 2-3 4-3 2 2 5 2M3 21h18",
 };
 
 export function Icone({ nome, className = "h-5 w-5" }: { nome: keyof typeof CAMINHOS | string; className?: string }) {

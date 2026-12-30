@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
-import { Cabecalho, Conteudo, Cartao, Carregando, Selo, botao, estiloCampo, SemPermissao } from "@/components/ui";
+import { Cabecalho, Conteudo, Cartao, Carregando, Selo, botao, estiloCampo, SemPermissao, Campo } from "@/components/ui";
+import { convidarMembro } from "./actions";
+import { BotaoRedefinir } from "./redefinir";
 import { FormAcao, BotaoEnviar } from "@/components/form-acao";
 import { PAPEIS } from "@/lib/formato";
 import { salvarMembro } from "../configuracoes/actions";
@@ -26,19 +28,22 @@ async function Equipe() {
 
   return (
     <Conteudo largo>
-      <Cartao titulo="Como adicionar alguém">
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">
-          <li>No Supabase, vá em <strong>Authentication → Users → Add user → Send invitation</strong> e coloque o e-mail da pessoa.</li>
-          <li>Ela recebe o convite, cria a senha e aparece aqui como <em>Somente leitura</em>.</li>
-          <li>Escolha o papel e a unidade dela abaixo e clique em Salvar.</li>
-        </ol>
-        <p className="mt-3 text-xs text-slate-500">Para tirar o acesso de alguém que saiu, desmarque “Ativo”. O histórico dela continua guardado.</p>
+      <Cartao titulo="Convidar alguém">
+        <FormAcao acao={convidarMembro} limpar className="grid items-end gap-4 sm:grid-cols-[1fr_1fr_auto]">
+          <Campo rotulo="Nome" nome="nome" obrigatorio />
+          <Campo rotulo="E-mail" nome="email" tipo="email" obrigatorio />
+          <BotaoEnviar className={botao.destaque} pendente="Enviando…">Enviar convite</BotaoEnviar>
+        </FormAcao>
+        <p className="mt-3 text-xs text-slate-500">
+          A pessoa recebe um link, cria a senha e aparece aqui como <em>Somente leitura</em>: depois escolha o papel e a unidade.
+          Para tirar o acesso de quem saiu, desmarque “Acesso liberado”. O histórico continua guardado.
+        </p>
       </Cartao>
 
       <div className="space-y-3">
         {(membros ?? []).map((m) => (
           <FormAcao key={m.id} acao={salvarMembro.bind(null, m.id)}
-            className={`grid items-end gap-3 rounded-xl border bg-white p-4 shadow-sm md:grid-cols-[1.5fr_1.2fr_1fr_auto_auto] ${m.ativo ? "border-slate-200" : "border-slate-200 opacity-60"}`}>
+            className={`cartao grid items-end gap-4 p-5 md:grid-cols-[1.5fr_1.2fr_1fr_auto_auto] ${m.ativo ? "" : "opacity-60"}`}>
             <label className="block">
               <span className="text-xs text-slate-500">{m.email} {m.id === eu.id && <Selo cor="bg-lume-50 text-lume-600">você</Selo>}</span>
               <input name="nome" defaultValue={m.nome} className={estiloCampo} />
@@ -58,10 +63,13 @@ async function Equipe() {
               </select>
             </label>
             <label className="flex items-center gap-2 pb-2 text-sm text-slate-700">
-              <input type="checkbox" name="ativo" defaultChecked={m.ativo} disabled={m.id === eu.id} /> Ativo
+              <input type="checkbox" name="ativo" defaultChecked={m.ativo} disabled={m.id === eu.id} /> Acesso liberado
               {m.id === eu.id && <input type="hidden" name="ativo" value="on" />}
             </label>
-            <BotaoEnviar className={botao.secundario}>Salvar</BotaoEnviar>
+            <div className="flex items-center gap-2">
+              <BotaoEnviar className={botao.secundario}>Salvar</BotaoEnviar>
+              {m.id !== eu.id && m.email && <BotaoRedefinir email={m.email} />}
+            </div>
           </FormAcao>
         ))}
       </div>

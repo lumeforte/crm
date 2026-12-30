@@ -19,6 +19,7 @@ export function Confirmar() {
 
     const falha = hash.get("error_description") ?? busca.get("error_description");
     const tipo = hash.get("type") ?? busca.get("type") ?? "";
+    const criarSenha = busca.get("criar") === "1"; // convite feito pelo CRM
     const link = hash.get("access_token") && hash.get("refresh_token")
       ? { tipo: "sessao" as const, access_token: hash.get("access_token")!, refresh_token: hash.get("refresh_token")! }
       : busca.get("code") ? { tipo: "codigo" as const, code: busca.get("code")! }
@@ -32,7 +33,7 @@ export function Confirmar() {
     entrarPeloLink(link).then((r) => {
       if (!r.ok) setErro(r.erro);
       // convite, recuperação ou link sem tipo (código de "esqueci a senha"): criar senha
-      else window.location.replace(tipo === "magiclink" ? "/hoje" : "/definir-senha");
+      else window.location.replace(tipo === "magiclink" && !criarSenha ? "/hoje" : "/definir-senha");
     });
   }, []);
 

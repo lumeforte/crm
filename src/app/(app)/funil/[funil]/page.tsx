@@ -35,7 +35,7 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
     supabase
       .from("card_posicoes")
       .select(`etapa_id, entrou_em,
-        card:cards!inner(id, numero, valor, situacao, ultimo_contato_em, agendado_em, origem, conta_luz, potencia_kwp,
+        card:cards!inner(id, numero, valor, responsavel_id, situacao, ultimo_contato_em, agendado_em, origem, conta_luz, potencia_kwp,
           cliente:clientes(nome, telefone),
           responsavel:perfis!cards_responsavel_id_fkey(nome))`)
       .eq("funil_id", funil),
@@ -47,7 +47,7 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
 
   const cards: CardQuadro[] = (posicoes ?? []).map((p) => {
     const c = p.card as unknown as {
-      id: string; numero: number; valor: number | null; situacao: string; ultimo_contato_em: string | null;
+      id: string; numero: number; valor: number | null; responsavel_id: string | null; situacao: string; ultimo_contato_em: string | null;
       agendado_em: string | null; origem: string | null; conta_luz: number | null; potencia_kwp: number | null;
       cliente: { nome: string; telefone: string | null } | null; responsavel: { nome: string } | null;
     };
@@ -65,6 +65,7 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
       cliente: c.cliente?.nome ?? "Sem nome",
       telefone: c.cliente?.telefone ?? null,
       responsavel: c.responsavel?.nome ?? null,
+      responsavelId: c.responsavel_id,
     };
   });
 

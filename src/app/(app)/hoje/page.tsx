@@ -3,6 +3,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
 import { Ranking, type LinhaRanking } from "@/components/ranking";
+import { RegistrarHoje, type ItemContagem } from "./registrar-hoje";
 import { Conteudo, Cartao, Carregando, Vazio, Indicador, botao } from "@/components/ui";
 import { DIA_MS, dataHora, brl } from "@/lib/formato";
 import { agoraDaRequisicao } from "@/lib/tempo";
@@ -25,7 +26,7 @@ async function MeuDia() {
   const inicioDoDia = new Date(Date.parse(fimDoDia) - DIA_MS + 1000).toISOString();
   const inicioMes = `${horaBR.toISOString().slice(0, 7)}-01`;
 
-  const [{ data: tarefas }, { data: meusCards }, { data: agenda }, { data: vendasMes }, { count: contatosHoje }, { data: metasCfg }, { data: ranking }] = await Promise.all([
+  const [{ data: tarefas }, { data: meusCards }, { data: agenda }, { data: vendasMes }, { data: metasCfg }, { data: ranking }, { data: contagens }, { count: ligacoesCrm }, { count: propostasHoje }] = await Promise.all([
     supabase.from("tarefas").select("id, titulo, prazo, card:cards(id, numero, cliente:clientes(nome))")
       .eq("responsavel_id", eu.id).is("concluida_em", null).or(`prazo.is.null,prazo.lte.${fimDoDia}`).order("prazo", { nullsFirst: false }).limit(50),
     supabase.from("cards").select("id, numero, ultimo_contato_em, criado_em, valor, cliente:clientes(nome, telefone), posicoes:card_posicoes(funil_id, etapa:etapas(nome, dias_alerta, tipo))")
@@ -33,9 +34,11 @@ async function MeuDia() {
     supabase.from("cards").select("id, numero, agendado_em, cliente:clientes(nome)")
       .eq("responsavel_id", eu.id).gte("agendado_em", inicioDoDia).lte("agendado_em", fimDoDia).order("agendado_em"),
     supabase.from("cards").select("valor").eq("responsavel_id", eu.id).eq("situacao", "ganho").gte("fechado_em", inicioMes),
-    supabase.from("atividades").select("id", { count: "exact", head: true }).eq("autor_id", eu.id).gte("criado_em", inicioDoDia),
     supabase.from("config").select("valor").eq("chave", "metas").maybeSingle(),
     supabase.rpc("ranking_vendedores", { p_inicio: inicioMes, p_fim: horaBR.toISOString().slice(0, 10) }),
+    supabase.from("contagens").select("tipo").eq("autor_id", eu.id).gte("criado_em", inicioDoDia),
+    supabase.from("atividades").select("id", { count: "exact", head: true }).eq("autor_id", eu.id).in("tipo", ["ligacao", "whatsapp"]).gte("criado_em", inicioDoDia),
+    supabase.from("propostas").select("id", { count: "exact", head: true }).eq("criado_por", eu.id).gte("criado_em", inicioDoDia),
   ]);
 
   type CardAlerta = { id: string; numero: number; ultimo_contato_em: string | null; criado_em: string; valor: number | null;
@@ -49,7 +52,18 @@ async function MeuDia() {
     .filter((c) => c.pos && c.dias >= (c.pos.etapa.dias_alerta ?? 0))
     .sort((a, b) => b.dias - a.dias);
 
-  const metas = (metasCfg?.valor ?? {}) as { ligacoes_dia?: number; faturamento_mensal_vendedor?: number };
+  const metas = (metasCfg?.valor ?? {}) as {
+    ligacoes_dia?: number; faturamento_mensal_vendedor?: number; propostas_dia?: number;
+    visitas_dia?: number; followups_dia?: number; prospeccoes_dia?: number;
+  };
+  const manual = (tipo: string) => (contagens ?? []).filter((c) => c.tipo === tipo).length;
+  const itensHoje: ItemContagem[] = [
+    { tipo: "ligacao", rotulo: "Ligações", icone: "telefone", manual: manual("ligacao"), feito: manual("ligacao") + (ligacoesCrm ?? 0), meta: metas.ligacoes_dia ?? 0 },
+    { tipo: "proposta", rotulo: "Propostas", icone: "propostas", manual: manual("proposta"), feito: manual("proposta") + (propostasHoje ?? 0), meta: metas.propostas_dia ?? 0 },
+    { tipo: "visita", rotulo: "Visitas", icone: "casa", manual: manual("visita"), feito: manual("visita"), meta: metas.visitas_dia ?? 0 },
+    { tipo: "followup", rotulo: "Follow-ups", icone: "conversa", manual: manual("followup"), feito: manual("followup"), meta: metas.followups_dia ?? 0 },
+    { tipo: "prospeccao", rotulo: "Prospecção", icone: "busca", manual: manual("prospeccao"), feito: manual("prospeccao"), meta: metas.prospeccoes_dia ?? 0 },
+  ];
   const vendido = (vendasMes ?? []).reduce((s, c) => s + Number(c.valor ?? 0), 0);
   const primeiroNome = eu.nome.split(" ")[0];
 
@@ -83,10 +97,12 @@ async function MeuDia() {
           </div>
         </section>
 
+        <RegistrarHoje itens={itensHoje} somenteLeitura={eu.permissoes.includes("somente.leitura")} />
+
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           <Indicador icone="tarefa" tom="azul" rotulo="Tarefas para hoje" valor={tarefas?.length ?? 0} detalhe="incluindo atrasadas" />
           <Indicador icone="alerta" tom="lume" alerta={semContato.length > 0} rotulo="Clientes sem contato" valor={semContato.length} detalhe="passaram do prazo da etapa" />
-          <Indicador icone="telefone" tom="roxo" rotulo="Contatos hoje" valor={contatosHoje ?? 0} detalhe={metas.ligacoes_dia ? `meta: ${metas.ligacoes_dia} · ${Math.min(100, Math.round(((contatosHoje ?? 0) / metas.ligacoes_dia) * 100))}%` : undefined} />
+          <Indicador icone="clientes" tom="roxo" rotulo="Meus clientes em aberto" valor={meusCards?.length ?? 0} detalhe={brl((meusCards ?? []).reduce((t, c) => t + Number(c.valor ?? 0), 0)) + " em negociação"} />
           <Indicador icone="dinheiro" tom="forte" rotulo="Vendido no mês" valor={brl(vendido)} detalhe={metas.faturamento_mensal_vendedor ? `meta: ${brl(metas.faturamento_mensal_vendedor)}` : `${vendasMes?.length ?? 0} vendas`} />
         </div>
 

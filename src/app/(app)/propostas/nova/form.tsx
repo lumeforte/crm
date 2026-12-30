@@ -8,11 +8,12 @@ import { estiloCampo, botao } from "@/components/ui";
 import { Icone } from "@/components/icone";
 import { propostaRapida } from "../actions";
 
+export type KitOpcao = { id: string; nome: string; qtd_modulos: number; modulo_w: number; modulo: string | null; inversor: string | null; preco_sugerido: number | null };
 type ClienteOpcao = { id: string; numero: number; nome: string; telefone: string | null; contaLuz: number | null };
 
 /** Proposta em uma tela, com os números calculados enquanto a pessoa digita. */
-export function FormPropostaRapida({ premissas, clientes, cardInicial }: {
-  premissas: Premissas; clientes: ClienteOpcao[]; cardInicial: string | null;
+export function FormPropostaRapida({ premissas, clientes, cardInicial, kits = [] }: {
+  premissas: Premissas; clientes: ClienteOpcao[]; cardInicial: string | null; kits?: KitOpcao[];
 }) {
   const router = useRouter();
   const [enviando, iniciar] = useTransition();
@@ -27,6 +28,14 @@ export function FormPropostaRapida({ premissas, clientes, cardInicial }: {
   const [qtd, setQtd] = useState("");
   const [watts, setWatts] = useState("610");
   const [valor, setValor] = useState("");
+  const [modeloPlaca, setModeloPlaca] = useState("");
+  const [inversor, setInversor] = useState("");
+  const [kitId, setKitId] = useState("");
+  const usarKit = (k: KitOpcao) => {
+    setKitId(k.id); setQtd(String(k.qtd_modulos)); setWatts(String(k.modulo_w));
+    setModeloPlaca(k.modulo ?? ""); setInversor(k.inversor ?? "");
+    if (k.preco_sugerido) setValor(String(k.preco_sugerido).replace(".", ","));
+  };
   const [tarifa, setTarifa] = useState(String(premissas.tarifa_kwh).replace(".", ","));
 
   const n = {
@@ -135,9 +144,25 @@ export function FormPropostaRapida({ premissas, clientes, cardInicial }: {
         {/* 2. Sistema */}
         <section className="cartao p-6">
           <Passo n={2} titulo="Sistema" />
+          {kits.length > 0 && (
+            <div className="mt-5">
+              <p className="text-sm font-medium text-slate-700">Usar um kit pronto</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {kits.map((k) => (
+                  <button key={k.id} type="button" onClick={() => usarKit(k)}
+                    className={`rounded-xl px-3 py-2 text-left text-sm ring-1 transition ${kitId === k.id ? "bg-forte-700 text-white ring-forte-700" : "bg-white text-slate-700 ring-slate-200 hover:bg-areia-50"}`}>
+                    <span className="block font-medium">{k.nome}</span>
+                    <span className={`block text-xs ${kitId === k.id ? "text-forte-100" : "text-slate-500"}`}>
+                      {k.qtd_modulos} × {k.modulo_w} W{k.preco_sugerido ? ` · ${brl(k.preco_sugerido)}` : ""}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="mt-5 grid gap-4 sm:grid-cols-3">
             <Rotulo texto="Quantidade de placas *">
-              <input name="qtd_modulos" inputMode="numeric" required value={qtd} onChange={(e) => setQtd(e.target.value)} className={estiloCampo} placeholder="Ex.: 10" />
+              <input name="qtd_modulos" inputMode="numeric" required value={qtd} onChange={(e) => { setQtd(e.target.value); setKitId(""); }} className={estiloCampo} placeholder="Ex.: 10" />
             </Rotulo>
             <Rotulo texto="Watts por placa *">
               <input name="potencia_modulo_w" inputMode="numeric" required value={watts} onChange={(e) => setWatts(e.target.value)} className={estiloCampo} />
@@ -146,9 +171,9 @@ export function FormPropostaRapida({ premissas, clientes, cardInicial }: {
               <p className="text-sm text-slate-500">Potência total</p>
               <p className="mt-1 text-xl font-semibold text-forte-900">{kwp ? `${numero(kwp, 2)} kWp` : "—"}</p>
             </div>
-            <Rotulo texto="Marca/modelo da placa" className="sm:col-span-2"><input name="modulo_modelo" className={estiloCampo} placeholder="Opcional" /></Rotulo>
+            <Rotulo texto="Marca/modelo da placa" className="sm:col-span-2"><input name="modulo_modelo" value={modeloPlaca} onChange={(e) => setModeloPlaca(e.target.value)} className={estiloCampo} placeholder="Opcional" /></Rotulo>
             <span className="hidden sm:block" />
-            <Rotulo texto="Inversor (marca/modelo)" className="sm:col-span-2"><input name="inversor" className={estiloCampo} placeholder="Opcional" /></Rotulo>
+            <Rotulo texto="Inversor (marca/modelo)" className="sm:col-span-2"><input name="inversor" value={inversor} onChange={(e) => setInversor(e.target.value)} className={estiloCampo} placeholder="Opcional" /></Rotulo>
             <Rotulo texto="Qtd. inversores"><input name="qtd_inversores" inputMode="numeric" defaultValue="1" className={estiloCampo} /></Rotulo>
           </div>
           {sugestaoPlacas > 0 && (

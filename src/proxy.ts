@@ -1,8 +1,18 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { atualizarSessao } from "@/lib/supabase/proxy";
 
-export function proxy(request: NextRequest) {
-  return atualizarSessao(request);
+export async function proxy(request: NextRequest) {
+  try {
+    return await atualizarSessao(request);
+  } catch (e) {
+    // Mostra o motivo (sem chaves) em vez de um "Internal Server Error" mudo
+    const motivo = e instanceof Error ? e.message : String(e);
+    console.error("Falha no proxy:", e);
+    return new NextResponse(`Erro ao iniciar a sessão: ${motivo}`, {
+      status: 500,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
+  }
 }
 
 export const config = {

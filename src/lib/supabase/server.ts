@@ -1,12 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
+import { configSupabase } from "./config";
 import { cookies } from "next/headers";
 
 /** Cliente Supabase para Server Components, Server Actions e Route Handlers (age como o usuário logado; RLS se aplica). */
 export async function supabaseServer() {
   const store = await cookies();
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    configSupabase().url,
+    configSupabase().chave,
     {
       cookies: {
         getAll: () => store.getAll(),

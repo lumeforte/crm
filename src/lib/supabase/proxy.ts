@@ -1,12 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { configSupabase } from "./config";
 
 /** Renova a sessão a cada requisição e manda para o login quem não está autenticado. */
 export async function atualizarSessao(request: NextRequest) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const chave = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !chave) {
-    const faltando = [!url && "NEXT_PUBLIC_SUPABASE_URL", !chave && "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"].filter(Boolean);
+  const { url, chave, faltando } = configSupabase();
+  if (faltando.length) {
     return new NextResponse(
       `Configuração incompleta: faltam as variáveis ${faltando.join(" e ")}. ` +
         "Na Vercel: Settings → Environment Variables. Depois faça um novo deploy (Deployments → ⋯ → Redeploy).",

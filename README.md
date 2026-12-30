@@ -20,8 +20,8 @@ CRM de energia solar da Lume Forte: leads, vendas, engenharia e pós-venda num l
    where email = 'seu-email@exemplo.com';
    ```
 4. **Vercel → Add New → Project:** importe este repositório e, em *Environment Variables*, preencha:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - `SUPABASE_URL`
+   - `SUPABASE_PUBLISHABLE_KEY`
 
    (Supabase → Project Settings → API). **Nunca** coloque a chave `secret`/`service_role` no código.
 5. Na Vercel, em *Settings → Functions*, escolha a região **São Paulo (gru1)**.

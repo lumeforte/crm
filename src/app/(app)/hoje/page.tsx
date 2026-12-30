@@ -88,6 +88,9 @@ async function MeuDia() {
           </p>
           <div className="relative mt-5 flex flex-wrap gap-2">
             <Link href="/propostas/nova" className={botao.destaque}>Nova proposta</Link>
+            <Link href="/contratos/novo" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15">
+              Novo contrato
+            </Link>
             <Link href="/funil/leads" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15">
               Novo cliente
             </Link>

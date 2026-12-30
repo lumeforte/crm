@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ORIGENS } from "@/lib/formato";
 import { Icone } from "@/components/icone";
 import { moverCard, novoCard, registrarAtividade, enviarParaVendas } from "../actions";
@@ -56,6 +56,49 @@ export function Quadro(props: {
   const { etapas, motivos, vendedores, usuarioId, podeCriar, somenteLeitura, agora, funil } = props;
   const [cards, setCards] = useState(props.cards);
   const [arrastando, setArrastando] = useState<string | null>(null);
+  const trilho = useRef<HTMLDivElement>(null);
+
+  // Enquanto arrasta um card, a tela rola sozinha quando o ponteiro chega perto das bordas:
+  // para os lados (outras etapas) e para cima/baixo (dentro da coluna e na página).
+  useEffect(() => {
+    if (!arrastando) return;
+    const BORDA = 120, MAX = 22;
+    let vx = 0, vy = 0, vPagina = 0;
+    let coluna: HTMLElement | null = null;
+    let quadro: number | null = null;
+    const pagina = trilho.current?.closest<HTMLElement>(".overflow-y-auto") ?? null;
+    const forca = (dist: number) => Math.min(MAX, Math.ceil((dist / BORDA) ** 2 * MAX));
+
+    function passo() {
+      if (trilho.current && vx) trilho.current.scrollLeft += vx;
+      if (coluna && vy) coluna.scrollTop += vy;
+      if (pagina && vPagina) pagina.scrollTop += vPagina;
+      quadro = vx || vy || vPagina ? requestAnimationFrame(passo) : null;
+    }
+    function sobre(e: DragEvent) {
+      const el = trilho.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      vx = e.clientX < r.left + BORDA ? -forca(r.left + BORDA - e.clientX) : e.clientX > r.right - BORDA ? forca(e.clientX - (r.right - BORDA)) : 0;
+      coluna = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-lista]") ?? null;
+      vy = 0;
+      if (coluna) {
+        const c = coluna.getBoundingClientRect();
+        vy = e.clientY < c.top + 80 ? -forca(((c.top + 80 - e.clientY) / 80) * BORDA) : e.clientY > c.bottom - 80 ? forca(((e.clientY - (c.bottom - 80)) / 80) * BORDA) : 0;
+      }
+      const alto = window.innerHeight;
+      vPagina = e.clientY < 70 ? -forca(((70 - e.clientY) / 70) * BORDA) : e.clientY > alto - 70 ? forca(((e.clientY - (alto - 70)) / 70) * BORDA) : 0;
+      if ((vx || vy || vPagina) && quadro === null) quadro = requestAnimationFrame(passo);
+    }
+    function fim() { setArrastando(null); }
+    document.addEventListener("dragover", sobre);
+    document.addEventListener("dragend", fim);
+    return () => {
+      document.removeEventListener("dragover", sobre);
+      document.removeEventListener("dragend", fim);
+      if (quadro !== null) cancelAnimationFrame(quadro);
+    };
+  }, [arrastando]);
   const [pendente, setPendente] = useState<Pendente | null>(null);
   const [novo, setNovo] = useState(false);
   const [busca, setBusca] = useState("");
@@ -139,7 +182,7 @@ export function Quadro(props: {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 snap-x gap-5 overflow-x-auto px-6 pb-8 md:px-10">
+      <div ref={trilho} className={`flex min-h-0 flex-1 gap-5 overflow-x-auto px-6 pb-8 md:px-10 ${arrastando ? "" : "snap-x"}`}>
         {etapas.map((etapa, indice) => {
           const lista = visiveis.filter((c) => c.etapaId === etapa.id);
           const total = lista.reduce((s, c) => s + (c.valor ?? 0), 0);
@@ -158,7 +201,7 @@ export function Quadro(props: {
                 <p className="mt-0.5 pl-4 text-xs font-medium text-slate-500">{brl(total)}</p>
                 {etapa.instrucao && <p className="mt-1.5 line-clamp-2 pl-4 text-xs leading-snug text-slate-400" title={etapa.instrucao}>{etapa.instrucao}</p>}
               </header>
-              <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-4">
+              <div data-lista className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-4">
                 {lista.map((c) => (
                   <CartaoCliente key={c.id} card={c} etapa={etapa} etapas={etapas} agora={agora} somenteLeitura={somenteLeitura}
                     onArrastar={() => setArrastando(c.id)} onAviso={setAviso}

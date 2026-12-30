@@ -4,7 +4,9 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { estiloCampo, botao } from "@/components/ui";
 import { PADROES_CONTRATO } from "@/lib/contrato-padroes";
-import { contratoRapido } from "./actions";
+import { brl, lerNumero, numero } from "@/lib/formato";
+import type { KitOpcao } from "../../propostas/nova/form";
+import { contratoRapido, contratoDireto } from "./actions";
 
 const PAGAMENTOS = [
   "À vista via PIX na assinatura do contrato",
@@ -15,10 +17,32 @@ const PAGAMENTOS = [
 
 type Resumo = { cliente: string; proposta: number; sistema: string; geracao: string; valor: string };
 
-/** Contrato a partir da proposta: só CPF/CNPJ, endereço e forma de pagamento. */
-export function FormContratoRapido({ propostaId, resumo, cliente }: {
-  propostaId: string; resumo: Resumo; cliente: Record<string, string | null>;
+/**
+ * Contrato rápido. Com proposta: só CPF/CNPJ, endereço e pagamento.
+ * Sem proposta (direto): também nome, telefone, placas e valor — tudo numa tela.
+ */
+export function FormContratoRapido({ propostaId, resumo, cliente = {}, kits = [] }: {
+  propostaId: string | null; resumo?: Resumo; cliente?: Record<string, string | null>; kits?: KitOpcao[];
 }) {
+  const direto = !propostaId;
+  const [nome, setNome] = useState("");
+  const [qtd, setQtd] = useState("");
+  const [watts, setWatts] = useState("610");
+  const [valor, setValor] = useState("");
+  const [inversor, setInversor] = useState("");
+  const [kitId, setKitId] = useState("");
+  const usarKit = (k: KitOpcao) => {
+    setKitId(k.id); setQtd(String(k.qtd_modulos)); setWatts(String(k.modulo_w)); setInversor(k.inversor ?? "");
+    if (k.preco_sugerido) setValor(String(k.preco_sugerido).replace(".", ","));
+  };
+  const kwp = ((lerNumero(qtd) ?? 0) * (lerNumero(watts) ?? 0)) / 1000;
+  const resumoVivo: Resumo = resumo ?? {
+    cliente: nome || "Cliente novo",
+    proposta: 0,
+    sistema: kwp ? `${numero(kwp, 2)} kWp · ${qtd} placas de ${watts} W` : "—",
+    geracao: "calculada ao gerar",
+    valor: lerNumero(valor) ? brl(lerNumero(valor)) : "—",
+  };
   const router = useRouter();
   const [enviando, iniciar] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
@@ -43,7 +67,7 @@ export function FormContratoRapido({ propostaId, resumo, cliente }: {
   function enviar(form: FormData) {
     setErro(null);
     iniciar(async () => {
-      const r = await contratoRapido(propostaId, form);
+      const r = propostaId ? await contratoRapido(propostaId, form) : await contratoDireto(form);
       if (r.ok && r.id) router.push(`/contratos/${r.id}`);
       else if (!r.ok) setErro(r.erro);
     });
@@ -59,7 +83,13 @@ export function FormContratoRapido({ propostaId, resumo, cliente }: {
         <section className="cartao p-6">
           <Passo n={1} titulo="Dados do cliente" />
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <Rotulo texto="CPF ou CNPJ"><input name="documento" defaultValue={cliente.documento ?? ""} inputMode="numeric" className={estiloCampo} placeholder="Só números ou com pontos" /></Rotulo>
+            {direto && (
+              <>
+                <Rotulo texto="Nome completo *"><input name="nome" required value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="off" className={estiloCampo} /></Rotulo>
+                <Rotulo texto="Telefone / WhatsApp *"><input name="telefone" required inputMode="tel" className={estiloCampo} placeholder="(11) 99999-9999" /></Rotulo>
+              </>
+            )}
+            <Rotulo texto={direto ? "CPF ou CNPJ *" : "CPF ou CNPJ"}><input name="documento" required={direto} defaultValue={cliente.documento ?? ""} inputMode="numeric" className={estiloCampo} placeholder="Só números ou com pontos" /></Rotulo>
             <Rotulo texto="E-mail"><input name="email" type="email" defaultValue={cliente.email ?? ""} className={estiloCampo} placeholder="Opcional" /></Rotulo>
           </div>
         </section>
@@ -80,8 +110,32 @@ export function FormContratoRapido({ propostaId, resumo, cliente }: {
           <p className="mt-3 text-xs text-slate-500">Digite o CEP e o resto se preenche sozinho.</p>
         </section>
 
+        {direto && (
+          <section className="cartao p-6">
+            <Passo n={3} titulo="Sistema e valor" />
+            {kits.length > 0 && (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {kits.map((k) => (
+                  <button key={k.id} type="button" onClick={() => usarKit(k)}
+                    className={`rounded-xl px-3 py-2 text-left text-sm ring-1 transition ${kitId === k.id ? "bg-forte-700 text-white ring-forte-700" : "bg-white text-slate-700 ring-slate-200 hover:bg-areia-50"}`}>
+                    <span className="block font-medium">{k.nome}</span>
+                    <span className={`block text-xs ${kitId === k.id ? "text-forte-100" : "text-slate-500"}`}>{k.qtd_modulos} × {k.modulo_w} W{k.preco_sugerido ? ` · ${brl(k.preco_sugerido)}` : ""}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+              <Rotulo texto="Quantidade de placas *"><input name="qtd_modulos" required inputMode="numeric" value={qtd} onChange={(e) => { setQtd(e.target.value); setKitId(""); }} className={estiloCampo} placeholder="Ex.: 10" /></Rotulo>
+              <Rotulo texto="Watts por placa *"><input name="potencia_modulo_w" required inputMode="numeric" value={watts} onChange={(e) => setWatts(e.target.value)} className={estiloCampo} /></Rotulo>
+              <Rotulo texto="Valor (R$) *"><input name="valor" required inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className={estiloCampo} placeholder="Ex.: 18.500" /></Rotulo>
+              <Rotulo texto="Inversor (marca/modelo)" className="sm:col-span-2"><input name="inversor" value={inversor} onChange={(e) => setInversor(e.target.value)} className={estiloCampo} placeholder="Opcional: em branco, fica “definido no projeto técnico”" /></Rotulo>
+              <Rotulo texto="Placa (marca/modelo)"><input name="modulo_modelo" className={estiloCampo} placeholder="Opcional" /></Rotulo>
+            </div>
+          </section>
+        )}
+
         <section className="cartao p-6">
-          <Passo n={3} titulo="Pagamento e prazo" />
+          <Passo n={direto ? 4 : 3} titulo="Pagamento e prazo" />
           <div className="mt-5 flex flex-wrap gap-2">
             {PAGAMENTOS.map((t) => (
               <button key={t} type="button" onClick={() => setPagamento(t)}
@@ -109,20 +163,20 @@ export function FormContratoRapido({ propostaId, resumo, cliente }: {
 
       <aside className="lg:sticky lg:top-6 lg:self-start">
         <div className="rounded-2xl bg-gradient-to-br from-forte-800 to-forte-950 p-6 text-white shadow-lg shadow-forte-900/20">
-          <p className="text-sm font-medium text-lume-300">Proposta #{resumo.proposta}</p>
-          <p className="mt-1 truncate text-lg font-semibold">{resumo.cliente}</p>
+          <p className="text-sm font-medium text-lume-300">{resumoVivo.proposta ? `Proposta #${resumoVivo.proposta}` : "Contrato direto"}</p>
+          <p className="mt-1 truncate text-lg font-semibold">{resumoVivo.cliente}</p>
           <dl className="mt-5 space-y-3.5 text-sm">
-            <div className="flex justify-between gap-3"><dt className="text-forte-100/70">Sistema</dt><dd className="text-right font-semibold">{resumo.sistema}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-forte-100/70">Geração</dt><dd className="font-semibold">{resumo.geracao}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-forte-100/70">Sistema</dt><dd className="text-right font-semibold">{resumoVivo.sistema}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-forte-100/70">Geração</dt><dd className="font-semibold">{resumoVivo.geracao}</dd></div>
           </dl>
           <div className="mt-5 border-t border-white/10 pt-4">
             <p className="text-xs text-forte-100/70">Valor do contrato</p>
-            <p className="text-3xl font-semibold tracking-tight">{resumo.valor}</p>
+            <p className="text-3xl font-semibold tracking-tight">{resumoVivo.valor}</p>
           </div>
         </div>
         {erro && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-100">{erro}</p>}
         <button disabled={enviando} className={`${botao.destaque} mt-4 w-full py-3 text-base`}>{enviando ? "Gerando contrato…" : "Gerar contrato"}</button>
-        <p className="mt-2 text-center text-xs text-slate-500">O que ficar em branco aparece destacado no contrato para preencher.</p>
+        <p className="mt-2 text-center text-xs text-slate-500">{direto ? "Cria o cliente no funil de Vendas, a proposta e o contrato de uma vez." : "O que ficar em branco aparece destacado no contrato para preencher."}</p>
       </aside>
     </form>
   );

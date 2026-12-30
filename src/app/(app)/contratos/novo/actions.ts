@@ -4,6 +4,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { erroAmigavel, type Resultado } from "@/lib/resultado";
 import { PADROES_CONTRATO } from "@/lib/contrato-padroes";
 import { gerarContrato } from "../../cards/[id]/actions";
+import { propostaRapida } from "../../propostas/actions";
+import { lerNumero } from "@/lib/formato";
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const ouNulo = (v: string) => v || null;
@@ -45,4 +47,24 @@ export async function contratoRapido(propostaId: string, f: FormData): Promise<R
     if (!texto(f, campo)) f.set(campo, String(padrao));
   }
   return gerarContrato(card.id, f);
+}
+
+/**
+ * Contrato direto, sem proposta antes: nome, telefone, CPF/CNPJ, CEP, placas, valor e pagamento.
+ * Cria o cliente no funil de Vendas, a proposta (para o histórico e os cálculos) e o contrato.
+ */
+export async function contratoDireto(f: FormData): Promise<Resultado> {
+  if (!texto(f, "nome") || !texto(f, "telefone")) return { ok: false, erro: "Informe nome e telefone do cliente." };
+  const documento = texto(f, "documento").replace(/[^\d]/g, "");
+  if (documento.length !== 11 && documento.length !== 14) return { ok: false, erro: "Informe o CPF (11 números) ou CNPJ (14 números): ele é usado na assinatura." };
+  if (!texto(f, "cep") || !texto(f, "numero")) return { ok: false, erro: "Informe o CEP e o número do endereço da instalação." };
+  if (!lerNumero(texto(f, "qtd_modulos")) || !lerNumero(texto(f, "potencia_modulo_w"))) return { ok: false, erro: "Informe a quantidade de placas e os watts de cada uma." };
+  if (!lerNumero(texto(f, "valor"))) return { ok: false, erro: "Informe o valor do contrato." };
+  if (!texto(f, "forma_pagamento")) return { ok: false, erro: "Informe a forma de pagamento." };
+
+  const proposta = await propostaRapida(f);
+  if (!proposta.ok || !proposta.id) return proposta.ok ? { ok: false, erro: "Não foi possível criar a proposta." } : proposta;
+  const contrato = await contratoRapido(proposta.id, f);
+  if (!contrato.ok) return { ok: false, erro: `O cliente e a proposta foram criados, mas o contrato não: ${contrato.erro} Abra Contratos → Novo contrato para tentar de novo.` };
+  return contrato;
 }

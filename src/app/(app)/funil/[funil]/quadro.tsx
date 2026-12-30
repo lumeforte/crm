@@ -90,7 +90,7 @@ export function Quadro(props: {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-3 px-6 py-4 md:px-8">
+      <div className="flex flex-wrap items-center gap-3 px-6 pb-5 pt-3 md:px-10">
         <label className="relative w-full max-w-sm">
           <span className="sr-only">Buscar</span>
           <Icone nome="busca" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -109,13 +109,13 @@ export function Quadro(props: {
       </div>
 
       {aviso && (
-        <div role="alert" className="mx-6 mb-3 flex items-center justify-between rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-800 ring-1 ring-red-100 md:mx-8">
+        <div role="alert" className="mx-6 mb-4 flex items-center justify-between rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-800 ring-1 ring-red-100 md:mx-10">
           {aviso}
           <button onClick={() => setAviso(null)} className="ml-4 font-semibold">Fechar</button>
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 snap-x gap-4 overflow-x-auto px-6 pb-6 md:px-8">
+      <div className="flex min-h-0 flex-1 snap-x gap-5 overflow-x-auto px-6 pb-8 md:px-10">
         {etapas.map((etapa, indice) => {
           const lista = visiveis.filter((c) => c.etapaId === etapa.id);
           const total = lista.reduce((s, c) => s + (c.valor ?? 0), 0);
@@ -125,7 +125,7 @@ export function Quadro(props: {
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => soltar(etapa)}
               className={`flex w-[19rem] shrink-0 snap-start flex-col rounded-2xl bg-areia-100/80 ring-1 ring-areia-200/70 transition-colors ${arrastando ? "ring-2 ring-lume-300" : ""}`}>
-              <header className="px-4 pb-2.5 pt-3.5">
+              <header className="px-4 pb-3 pt-4">
                 <div className="flex items-center gap-2">
                   <span className={`h-2 w-2 rounded-full ${ponto}`} aria-hidden="true" />
                   <h2 className="flex-1 truncate text-sm font-semibold text-forte-900">{etapa.nome}</h2>
@@ -134,7 +134,7 @@ export function Quadro(props: {
                 <p className="mt-0.5 pl-4 text-xs font-medium text-slate-500">{brl(total)}</p>
                 {etapa.instrucao && <p className="mt-1.5 line-clamp-2 pl-4 text-xs leading-snug text-slate-400" title={etapa.instrucao}>{etapa.instrucao}</p>}
               </header>
-              <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto px-3 pb-3">
+              <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-4">
                 {lista.map((c) => (
                   <CartaoCliente key={c.id} card={c} etapa={etapa} etapas={etapas} agora={agora} somenteLeitura={somenteLeitura}
                     onArrastar={() => setArrastando(c.id)} onAviso={setAviso}

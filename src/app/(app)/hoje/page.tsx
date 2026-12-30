@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
+import { Ranking, type LinhaRanking } from "@/components/ranking";
 import { Conteudo, Cartao, Carregando, Vazio, Indicador, botao } from "@/components/ui";
 import { DIA_MS, dataHora, brl } from "@/lib/formato";
 import { agoraDaRequisicao } from "@/lib/tempo";
@@ -24,7 +25,7 @@ async function MeuDia() {
   const inicioDoDia = new Date(Date.parse(fimDoDia) - DIA_MS + 1000).toISOString();
   const inicioMes = `${horaBR.toISOString().slice(0, 7)}-01`;
 
-  const [{ data: tarefas }, { data: meusCards }, { data: agenda }, { data: vendasMes }, { count: contatosHoje }, { data: metasCfg }] = await Promise.all([
+  const [{ data: tarefas }, { data: meusCards }, { data: agenda }, { data: vendasMes }, { count: contatosHoje }, { data: metasCfg }, { data: ranking }] = await Promise.all([
     supabase.from("tarefas").select("id, titulo, prazo, card:cards(id, numero, cliente:clientes(nome))")
       .eq("responsavel_id", eu.id).is("concluida_em", null).or(`prazo.is.null,prazo.lte.${fimDoDia}`).order("prazo", { nullsFirst: false }).limit(50),
     supabase.from("cards").select("id, numero, ultimo_contato_em, criado_em, valor, cliente:clientes(nome, telefone), posicoes:card_posicoes(funil_id, etapa:etapas(nome, dias_alerta, tipo))")
@@ -34,6 +35,7 @@ async function MeuDia() {
     supabase.from("cards").select("valor").eq("responsavel_id", eu.id).eq("situacao", "ganho").gte("fechado_em", inicioMes),
     supabase.from("atividades").select("id", { count: "exact", head: true }).eq("autor_id", eu.id).gte("criado_em", inicioDoDia),
     supabase.from("config").select("valor").eq("chave", "metas").maybeSingle(),
+    supabase.rpc("ranking_vendedores", { p_inicio: inicioMes, p_fim: horaBR.toISOString().slice(0, 10) }),
   ]);
 
   type CardAlerta = { id: string; numero: number; ultimo_contato_em: string | null; criado_em: string; valor: number | null;
@@ -71,14 +73,17 @@ async function MeuDia() {
               : `Você tem ${tarefas?.length ?? 0} ${tarefas?.length === 1 ? "tarefa" : "tarefas"} e ${semContato.length} ${semContato.length === 1 ? "cliente esperando" : "clientes esperando"} retorno.`}
           </p>
           <div className="relative mt-5 flex flex-wrap gap-2">
-            <Link href="/funil/leads" className={botao.destaque}>Novo cliente</Link>
+            <Link href="/propostas/nova" className={botao.destaque}>Nova proposta</Link>
+            <Link href="/funil/leads" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15">
+              Novo cliente
+            </Link>
             <Link href="/funil/vendas" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15">
               Funil de vendas
             </Link>
           </div>
         </section>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           <Indicador icone="tarefa" tom="azul" rotulo="Tarefas para hoje" valor={tarefas?.length ?? 0} detalhe="incluindo atrasadas" />
           <Indicador icone="alerta" tom="lume" alerta={semContato.length > 0} rotulo="Clientes sem contato" valor={semContato.length} detalhe="passaram do prazo da etapa" />
           <Indicador icone="telefone" tom="roxo" rotulo="Contatos hoje" valor={contatosHoje ?? 0} detalhe={metas.ligacoes_dia ? `meta: ${metas.ligacoes_dia} · ${Math.min(100, Math.round(((contatosHoje ?? 0) / metas.ligacoes_dia) * 100))}%` : undefined} />
@@ -112,6 +117,11 @@ async function MeuDia() {
           </Cartao>
 
           <div className="space-y-6">
+            {(ranking?.length ?? 0) > 0 && (
+              <Cartao titulo="Ranking do mês" acoes={<Link href="/relatorios" className={botao.link}>Ver completo</Link>}>
+                <Ranking linhas={(ranking ?? []) as LinhaRanking[]} meta={metas.faturamento_mensal_vendedor} limite={5} />
+              </Cartao>
+            )}
             <Cartao titulo="Agenda de hoje">
               {agenda?.length ? (
                 <ul className="divide-y divide-slate-100">

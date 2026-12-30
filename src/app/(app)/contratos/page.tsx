@@ -8,8 +8,11 @@ import { data, STATUS_DOC } from "@/lib/formato";
 export default function PaginaContratos({ searchParams }: PageProps<"/contratos">) {
   return (
     <>
-      <Cabecalho titulo="Contratos" subtitulo="Gere o contrato a partir da ficha do cliente (aba Contratos)."
-        acoes={<Link href="/contratos/modelos" className={botao.secundario}>Modelos de contrato</Link>} />
+      <Cabecalho titulo="Contratos" subtitulo="Escolha a proposta aprovada e complete só CPF, endereço e pagamento."
+        acoes={<>
+          <Link href="/contratos/modelos" className={botao.secundario}>Modelos</Link>
+          <Link href="/contratos/novo" className={botao.destaque}>Novo contrato</Link>
+        </>} />
       <Suspense fallback={<Carregando />}><Lista searchParams={searchParams} /></Suspense>
     </>
   );

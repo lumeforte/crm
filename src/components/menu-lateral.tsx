@@ -43,17 +43,17 @@ export function MenuLateral({ rodape }: { rodape: ReactNode }) {
 
   const conteudo = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between px-5 py-4">
+      <div className="flex items-center justify-between px-6 pb-6 pt-6">
         <Marca claro />
         <button onClick={() => setAberto(false)} className="rounded-md p-1 text-forte-100 hover:bg-white/10 md:hidden" aria-label="Fechar menu">
           <Icone nome="fechar" />
         </button>
       </div>
-      <nav className="sem-barra min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3">
+      <nav className="sem-barra min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-4">
         {GRUPOS.map((g, i) => (
           <div key={i}>
-            {g.titulo && <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-forte-100/45">{g.titulo}</p>}
-            <ul className="space-y-0.5">
+            {g.titulo && <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-forte-100/45">{g.titulo}</p>}
+            <ul className="space-y-1">
               {g.itens.map((it) => (
                 <li key={it.href}>
                   {/* o destaque do item atual depende do endereço, que só existe no navegador */}
@@ -66,7 +66,7 @@ export function MenuLateral({ rodape }: { rodape: ReactNode }) {
           </div>
         ))}
       </nav>
-      <div className="m-3 mt-0 rounded-xl bg-white/[0.05] p-2.5">{rodape}</div>
+      <div className="mx-4 mb-4 mt-2 rounded-xl bg-white/[0.05] p-2.5">{rodape}</div>
     </div>
   );
 
@@ -80,7 +80,7 @@ export function MenuLateral({ rodape }: { rodape: ReactNode }) {
         <Marca claro />
       </div>
 
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 bg-gradient-to-b from-forte-900 to-forte-950 md:block print:hidden">{conteudo}</aside>
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 bg-gradient-to-b from-forte-900 to-forte-950 md:block print:hidden">{conteudo}</aside>
 
       {aberto && (
         <div className="fixed inset-0 z-40 md:hidden" onClick={() => setAberto(false)}>
@@ -101,7 +101,7 @@ function ItemMenu({ item, ativo, onClick }: { item: Item; ativo: boolean; onClic
   return (
     <Link href={item.href} onClick={onClick}
       aria-current={ativo ? "page" : undefined}
-      className={`group relative flex items-center gap-3 rounded-xl px-3 py-[7px] text-sm font-medium transition-colors ${
+      className={`group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
         ativo ? "bg-white/[0.09] text-white" : "text-forte-100/80 hover:bg-white/[0.06] hover:text-white"}`}>
       {ativo && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-lume-400" aria-hidden="true" />}
       <Icone nome={item.icone} className={`h-5 w-5 ${ativo ? "text-lume-400" : "text-forte-100/60 group-hover:text-forte-100"}`} />

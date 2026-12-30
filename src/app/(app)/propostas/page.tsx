@@ -7,7 +7,8 @@ import { brl, numero, data } from "@/lib/formato";
 export default function PaginaPropostas() {
   return (
     <>
-      <Cabecalho titulo="Propostas" subtitulo="Todas as propostas que você pode ver. Para criar uma, abra o cliente e vá em Propostas." />
+      <Cabecalho titulo="Propostas" subtitulo="Monte uma proposta em menos de um minuto: cliente, placas e valor."
+        acoes={<Link href="/propostas/nova" className={botao.destaque}>Nova proposta</Link>} />
       <Suspense fallback={<Carregando />}><Lista /></Suspense>
     </>
   );

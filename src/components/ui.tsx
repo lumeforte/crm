@@ -6,7 +6,7 @@ import { Icone } from "./icone";
 
 export function Cabecalho({ titulo, subtitulo, acoes, voltar }: { titulo: ReactNode; subtitulo?: ReactNode; acoes?: ReactNode; voltar?: string }) {
   return (
-    <header className="flex flex-wrap items-end gap-4 px-6 pb-2 pt-7 md:px-8 print:hidden">
+    <header className="flex flex-wrap items-end gap-4 px-6 pb-3 pt-8 md:px-10 print:hidden">
       <div className="min-w-0 flex-1">
         {voltar && (
           <Link href={voltar} className="mb-1 inline-block text-sm text-forte-600 hover:underline">← Voltar</Link>
@@ -20,19 +20,19 @@ export function Cabecalho({ titulo, subtitulo, acoes, voltar }: { titulo: ReactN
 }
 
 export function Conteudo({ children, largo = false }: { children: ReactNode; largo?: boolean }) {
-  return <main className={`mx-auto w-full ${largo ? "max-w-7xl" : "max-w-5xl"} flex-1 space-y-6 px-6 pb-10 pt-4 md:px-8 print:p-0`}>{children}</main>;
+  return <main className={`mx-auto w-full ${largo ? "max-w-7xl" : "max-w-5xl"} flex-1 space-y-6 px-6 pb-12 pt-5 md:px-10 print:p-0`}>{children}</main>;
 }
 
 export function Cartao({ titulo, acoes, children, className = "" }: { titulo?: ReactNode; acoes?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`cartao ${className}`}>
       {(titulo || acoes) && (
-        <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+        <div className="flex items-center justify-between gap-3 px-6 pb-1 pt-5">
           {titulo && <h2 className="text-[15px] font-semibold text-forte-900">{titulo}</h2>}
           {acoes}
         </div>
       )}
-      <div className="p-5">{children}</div>
+      <div className="p-6 pt-4">{children}</div>
     </section>
   );
 }
@@ -64,7 +64,7 @@ export function Indicador({ rotulo, valor, detalhe, icone, tom = "forte", alerta
   rotulo: string; valor: ReactNode; detalhe?: ReactNode; icone?: string; tom?: keyof typeof TONS; alerta?: boolean;
 }) {
   return (
-    <div className="cartao entrar flex items-start gap-3.5 p-4">
+    <div className="cartao entrar flex items-start gap-4 p-5">
       {icone && (
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${alerta ? TONS.rosa : TONS[tom]}`}>
           <Icone nome={icone} className="h-5 w-5" />
@@ -139,13 +139,13 @@ export function SemPermissao() {
 
 export function TabelaSimples({ cabecalho, linhas }: { cabecalho: string[]; linhas: ReactNode[][] }) {
   return (
-    <div className="-mx-5 -my-5 overflow-x-auto">
+    <div className="-mx-6 -mb-6 -mt-4 overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="text-xs font-medium text-slate-500">
-          <tr>{cabecalho.map((c, i) => <th key={i} className="border-b border-slate-100 px-5 py-3 font-medium">{c}</th>)}</tr>
+          <tr>{cabecalho.map((c, i) => <th key={i} className="border-b border-slate-100 px-6 py-3 font-medium">{c}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {linhas.map((l, i) => <tr key={i} className="transition-colors hover:bg-areia-50">{l.map((c, j) => <td key={j} className="whitespace-nowrap px-5 py-3">{c}</td>)}</tr>)}
+          {linhas.map((l, i) => <tr key={i} className="transition-colors hover:bg-areia-50">{l.map((c, j) => <td key={j} className="whitespace-nowrap px-6 py-3.5">{c}</td>)}</tr>)}
         </tbody>
       </table>
     </div>

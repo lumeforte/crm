@@ -4,6 +4,7 @@ import { usuarioAtual } from "@/lib/auth";
 import { Cabecalho, Conteudo, Cartao, Carregando, Indicador, Vazio, SemPermissao } from "@/components/ui";
 import { brl, numero } from "@/lib/formato";
 import { agoraDaRequisicao } from "@/lib/tempo";
+import { Ranking, type LinhaRanking } from "@/components/ranking";
 
 export default function PaginaRelatorios() {
   return (
@@ -22,7 +23,7 @@ async function Relatorios() {
   const inicioMes = `${hoje.toISOString().slice(0, 7)}-01`;
   const inicio6m = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 5, 1)).toISOString().slice(0, 10);
 
-  const [{ data: ganhos }, { data: perdidos }, { data: etapas }, { data: posicoes }, { data: motivos }, { data: metasCfg }, { count: criadosMes }] = await Promise.all([
+  const [{ data: ganhos }, { data: perdidos }, { data: etapas }, { data: posicoes }, { data: motivos }, { data: metasCfg }, { count: criadosMes }, { data: ranking }] = await Promise.all([
     supabase.from("cards").select("valor, fechado_em, responsavel:perfis!cards_responsavel_id_fkey(nome)").eq("situacao", "ganho").gte("fechado_em", inicio6m),
     supabase.from("cards").select("motivo_perda").eq("situacao", "perdido").gte("atualizado_em", inicio6m),
     supabase.from("etapas").select("id, nome, ordem, tipo").eq("funil_id", "vendas").order("ordem"),
@@ -30,11 +31,12 @@ async function Relatorios() {
     supabase.from("motivos_perda").select("id, nome"),
     supabase.from("config").select("valor").eq("chave", "metas").maybeSingle(),
     supabase.from("cards").select("id", { count: "exact", head: true }).gte("criado_em", inicioMes),
+    supabase.rpc("ranking_vendedores", { p_inicio: inicioMes, p_fim: hoje.toISOString().slice(0, 10) }),
   ]);
 
   const doMes = (ganhos ?? []).filter((g) => g.fechado_em && g.fechado_em >= inicioMes);
   const totalMes = doMes.reduce((s, g) => s + Number(g.valor ?? 0), 0);
-  const metas = (metasCfg?.valor ?? {}) as { faturamento_mensal_unidade?: number };
+  const metas = (metasCfg?.valor ?? {}) as { faturamento_mensal_unidade?: number; faturamento_mensal_vendedor?: number };
 
   const meses = Array.from({ length: 6 }, (_, i) => {
     const d = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 5 + i, 1));
@@ -56,15 +58,10 @@ async function Relatorios() {
   const perdas = [...contagem.entries()].sort((a, b) => b[1] - a[1]);
   const totalPerdas = perdas.reduce((s, [, n]) => s + n, 0);
 
-  const porVendedor = new Map<string, number>();
-  for (const g of doMes) {
-    const nome = (g.responsavel as unknown as { nome: string } | null)?.nome ?? "—";
-    porVendedor.set(nome, (porVendedor.get(nome) ?? 0) + Number(g.valor ?? 0));
-  }
 
   return (
     <Conteudo largo>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <Indicador icone="dinheiro" tom="forte" rotulo="Vendido no mês" valor={brl(totalMes)} detalhe={metas.faturamento_mensal_unidade ? `${Math.round((totalMes / metas.faturamento_mensal_unidade) * 100)}% da meta` : `${doMes.length} vendas`} />
         <Indicador icone="vendas" tom="lume" rotulo="Ticket médio" valor={brl(doMes.length ? totalMes / doMes.length : 0)} detalhe="vendas do mês" />
         <Indicador icone="clientes" tom="azul" rotulo="Novos clientes no mês" valor={criadosMes ?? 0} />
@@ -110,14 +107,10 @@ async function Relatorios() {
           ) : <Vazio>Nenhuma perda registrada.</Vazio>}
         </Cartao>
 
-        <Cartao titulo="Vendas do mês por vendedor">
-          {porVendedor.size ? (
-            <ul className="space-y-2">
-              {[...porVendedor.entries()].sort((a, b) => b[1] - a[1]).map(([nome, v]) => (
-                <li key={nome} className="flex justify-between text-sm"><span className="text-slate-700">{nome}</span><span className="font-medium text-forte-900">{brl(v)}</span></li>
-              ))}
-            </ul>
-          ) : <Vazio>Nenhuma venda fechada neste mês.</Vazio>}
+        <Cartao titulo="Ranking de vendedores do mês">
+          {ranking?.length ? (
+            <Ranking linhas={ranking as LinhaRanking[]} meta={metas.faturamento_mensal_vendedor} agora={hoje.getTime() + 3 * 3600_000} />
+          ) : <Vazio>Ninguém da equipe ainda.</Vazio>}
         </Cartao>
       </div>
     </Conteudo>

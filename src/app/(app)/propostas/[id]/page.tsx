@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Cabecalho, Carregando, botao } from "@/components/ui";
@@ -38,9 +39,12 @@ async function Proposta({ params }: Pick<PageProps<"/propostas/[id]">, "params">
   return (
     <>
       <Cabecalho voltar={`/cards/${card.id}?aba=propostas`} titulo={`Proposta #${p.numero}`} subtitulo={card.cliente.nome}
-        acoes={<BotaoImprimir className={botao.primario} />} />
-      <main className="mx-auto w-full max-w-4xl p-6 print:max-w-none print:p-0">
-        <article className="space-y-8 rounded-xl border border-slate-200 bg-white p-8 shadow-sm print:border-0 print:shadow-none">
+        acoes={<>
+          <Link href={`/contratos/novo?proposta=${p.id}`} className={botao.secundario}>Gerar contrato</Link>
+          <BotaoImprimir className={botao.primario} />
+        </>} />
+      <main className="mx-auto w-full max-w-4xl px-6 pb-12 pt-5 md:px-10 print:max-w-none print:p-0">
+        <article className="cartao space-y-8 p-8 md:p-10 print:rounded-none print:shadow-none">
           <header className="flex items-start justify-between border-b border-slate-200 pb-6">
             <div>
               <Marca />

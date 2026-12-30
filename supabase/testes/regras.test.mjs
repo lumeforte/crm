@@ -20,7 +20,7 @@ await db.exec(`
   grant execute on all functions in schema auth to authenticated, anon;
   alter default privileges in schema public grant execute on functions to authenticated, anon;
 `);
-for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql"]) {
+for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql", "20261231000008_ranking.sql"]) {
   await db.exec(readFileSync(`${MIG}/${f}`, "utf8"));
 }
 
@@ -172,6 +172,23 @@ await espera("criar_lead sem telefone não deixa cliente solto", async () => {
 });
 await espera("somente leitura não cria lead", async () => como("leitura", `select criar_lead('X','1','leads')`), true);
 await espera("anônimo não chama criar_lead", async () => como("anon_", `select criar_lead('X','1','leads')`), true);
+
+// ranking
+await db.query(`update cards set situacao='ganho', fechado_em=current_date, valor=20000 where id=$1`, [card.id]);
+await db.query(`update perfis set papel='vendedor' where id=$1`, [U.vendB]); // um teste acima promoveu o B a gestor
+await espera("vendedor B vê o ranking com o A em 1º, mas sem o valor dele", async () => {
+  const r = (await como("vendB", `select * from ranking_vendedores(current_date - 30, current_date)`)).rows;
+  const a = r.find((x) => x.perfil_id === U.vendA), b = r.find((x) => x.perfil_id === U.vendB);
+  if (!a || !b) throw new Error("faltou alguém: " + JSON.stringify(r));
+  if (r[0].perfil_id !== U.vendA || a.vendas !== 1) throw new Error("ordem/qtd errada");
+  if (a.total !== null) throw new Error("vendedor viu valor do colega");
+  if (b.total === null || !b.eu) throw new Error("não viu o próprio valor");
+});
+await espera("gestor vê o valor de todos no ranking", async () => {
+  const r = (await como("gestor", `select * from ranking_vendedores(current_date - 30, current_date)`)).rows;
+  if (Number(r.find((x) => x.perfil_id === U.vendA)?.total) !== 20000) throw new Error(JSON.stringify(r));
+});
+await espera("anônimo não vê ranking", async () => como("anon_", `select * from ranking_vendedores(current_date - 30, current_date)`), true);
 
 console.log(`\n${ok} passaram, ${falhas} falharam`);
 process.exit(falhas ? 1 : 0);

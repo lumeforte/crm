@@ -104,11 +104,11 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
         )}
       />
 
-      <nav className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-6">
+      <nav className="mx-6 mt-2 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-areia-100 p-1 md:mx-10">
         {ABAS.map(([chave, rotulo]) => (
           <Link key={chave} href={`/cards/${id}?aba=${chave}`} scroll={false}
-            className={`whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium ${
-              aba === chave ? "border-lume-500 text-forte-900" : "border-transparent text-slate-500 hover:text-forte-700"}`}>
+            className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition ${
+              aba === chave ? "bg-white text-forte-900 shadow-sm" : "text-slate-500 hover:text-forte-700"}`}>
             {rotulo}
             {chave === "propostas" && propostas?.length ? <span className="ml-1.5 text-xs text-slate-400">{propostas.length}</span> : null}
             {chave === "contratos" && contratos?.length ? <span className="ml-1.5 text-xs text-slate-400">{contratos.length}</span> : null}
@@ -116,10 +116,10 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
         ))}
       </nav>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-6 pb-12 pt-6 md:px-10">
         {aba === "geral" && (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               <Indicador icone="dinheiro" tom="forte" rotulo="Valor do negócio" valor={brl(card.valor)} detalhe={card.potencia_kwp ? `${numero(card.potencia_kwp, 2)} kWp` : "sem proposta ainda"} />
               <Indicador icone="sol" tom="lume" rotulo="Conta de luz" valor={card.conta_luz ? brl(card.conta_luz) : "—"} detalhe={card.consumo_kwh ? `${numero(card.consumo_kwh)} kWh/mês` : "por mês"} />
               <Indicador icone="conversa" tom="roxo" rotulo="Último contato" valor={card.ultimo_contato_em ? `${diasSemContato}d` : "nunca"} detalhe={card.ultimo_contato_em ? dataHora(card.ultimo_contato_em) : "registre o primeiro contato"} />
@@ -261,7 +261,7 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
               ) : <Vazio>Nenhuma proposta ainda. Monte a primeira abaixo.</Vazio>}
             </Cartao>
             {!leitura && (
-              <Cartao titulo="Nova proposta">
+              <Cartao titulo="Nova proposta" acoes={<Link href={`/propostas/nova?card=${id}`} className={botao.link}>Usar a proposta rápida →</Link>}>
                 <FormAcao acao={novaProposta.bind(null, id)} irPara="/propostas/" className="space-y-5">
                   <div className="grid gap-4 sm:grid-cols-4">
                     <Campo rotulo="Potência (kWp)" nome="potencia_kwp" valor={card.potencia_kwp} obrigatorio />
@@ -308,7 +308,7 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
               ) : <Vazio>Nenhum contrato ainda.</Vazio>}
             </Cartao>
             {!leitura && (
-              <Cartao titulo="Gerar contrato">
+              <Cartao titulo="Gerar contrato" acoes={propostas?.length ? <Link href={`/contratos/novo?proposta=${propostas[0].id}`} className={botao.link}>Usar o contrato rápido →</Link> : undefined}>
                 {!propostas?.length ? (
                   <Vazio>Crie uma proposta primeiro: o contrato usa os valores e o sistema da proposta aprovada.</Vazio>
                 ) : !modelos?.length ? (

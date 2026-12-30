@@ -20,7 +20,7 @@ await db.exec(`
   grant execute on all functions in schema auth to authenticated, anon;
   alter default privileges in schema public grant execute on functions to authenticated, anon;
 `);
-for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql"]) {
+for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql"]) {
   await db.exec(readFileSync(`${MIG}/${f}`, "utf8"));
 }
 
@@ -158,6 +158,20 @@ await espera("o lead aparece em Vendas e fica como convertido em Leads", async (
   if (m.vendas !== "normal" || m.leads !== "ganho") throw new Error(JSON.stringify(m));
 });
 await espera("NÃO envia lead para quem é só leitura", async () => como("sdr", `select enviar_para_vendas($1,$2,null)`, [lead.id, U.leitura]), true, "Vendedor inválido");
+
+// criar lead numa ida só
+await espera("vendedor cria lead com criar_lead", async () => {
+  const id = (await como("vendA", `select criar_lead('Lead Rápido','11977776666','leads','indicacao',350) id`)).rows[0].id;
+  const r = await db.query(`select c.responsavel_id, cp.funil_id, e.ordem from cards c join card_posicoes cp on cp.card_id=c.id join etapas e on e.id=cp.etapa_id where c.id=$1`, [id]);
+  if (r.rows.length !== 1 || r.rows[0].funil_id !== "leads" || r.rows[0].responsavel_id !== U.vendA) throw new Error(JSON.stringify(r.rows));
+});
+await espera("criar_lead sem telefone não deixa cliente solto", async () => {
+  await como("vendA", `select criar_lead('Sem Fone','','leads')`).catch(() => {});
+  const r = await db.query(`select count(*)::int n from clientes where nome='Sem Fone'`);
+  if (r.rows[0].n !== 0) throw new Error("sobrou cliente");
+});
+await espera("somente leitura não cria lead", async () => como("leitura", `select criar_lead('X','1','leads')`), true);
+await espera("anônimo não chama criar_lead", async () => como("anon_", `select criar_lead('X','1','leads')`), true);
 
 console.log(`\n${ok} passaram, ${falhas} falharam`);
 process.exit(falhas ? 1 : 0);

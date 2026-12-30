@@ -52,7 +52,7 @@ export function MenuLateral({ rodape }: { rodape: ReactNode }) {
       <nav className="sem-barra min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3">
         {GRUPOS.map((g, i) => (
           <div key={i}>
-            {g.titulo && <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-forte-100/60">{g.titulo}</p>}
+            {g.titulo && <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-forte-100/45">{g.titulo}</p>}
             <ul className="space-y-0.5">
               {g.itens.map((it) => (
                 <li key={it.href}>
@@ -66,7 +66,7 @@ export function MenuLateral({ rodape }: { rodape: ReactNode }) {
           </div>
         ))}
       </nav>
-      <div className="border-t border-white/10 p-3">{rodape}</div>
+      <div className="m-3 mt-0 rounded-xl bg-white/[0.05] p-2.5">{rodape}</div>
     </div>
   );
 
@@ -80,12 +80,12 @@ export function MenuLateral({ rodape }: { rodape: ReactNode }) {
         <Marca claro />
       </div>
 
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 bg-forte-900 md:block print:hidden">{conteudo}</aside>
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 bg-gradient-to-b from-forte-900 to-forte-950 md:block print:hidden">{conteudo}</aside>
 
       {aberto && (
         <div className="fixed inset-0 z-40 md:hidden" onClick={() => setAberto(false)}>
           <div className="absolute inset-0 bg-black/50" />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-forte-900 shadow-xl" onClick={(e) => e.stopPropagation()}>{conteudo}</aside>
+          <aside className="absolute inset-y-0 left-0 w-72 bg-gradient-to-b from-forte-900 to-forte-950 shadow-xl" onClick={(e) => e.stopPropagation()}>{conteudo}</aside>
         </div>
       )}
     </>
@@ -100,9 +100,11 @@ function ItemAtual({ item, onClick }: { item: Item; onClick: () => void }) {
 function ItemMenu({ item, ativo, onClick }: { item: Item; ativo: boolean; onClick: () => void }) {
   return (
     <Link href={item.href} onClick={onClick}
-      className={`flex items-center gap-3 rounded-lg px-3 py-[7px] text-sm font-medium transition-colors ${
-        ativo ? "bg-lume-400 text-forte-900" : "text-forte-100 hover:bg-white/10 hover:text-white"}`}>
-      <Icone nome={item.icone} />
+      aria-current={ativo ? "page" : undefined}
+      className={`group relative flex items-center gap-3 rounded-xl px-3 py-[7px] text-sm font-medium transition-colors ${
+        ativo ? "bg-white/[0.09] text-white" : "text-forte-100/80 hover:bg-white/[0.06] hover:text-white"}`}>
+      {ativo && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-lume-400" aria-hidden="true" />}
+      <Icone nome={item.icone} className={`h-5 w-5 ${ativo ? "text-lume-400" : "text-forte-100/60 group-hover:text-forte-100"}`} />
       {item.rotulo}
     </Link>
   );

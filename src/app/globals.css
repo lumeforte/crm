@@ -7,19 +7,37 @@
   --color-lume-400: #f7b733;
   --color-lume-500: #ee9d0b;
   --color-lume-600: #c87d05;
+  --color-lume-300: #fbd06b;
+  --color-areia-50: #faf8f4;
+  --color-areia-100: #f3efe7;
+  --color-areia-200: #e8e2d6;
   --color-forte-50: #eef6f5;
   --color-forte-100: #d3e8e5;
   --color-forte-600: #1d6b64;
   --color-forte-700: #15534e;
+  --color-forte-800: #0f3f3b;
   --color-forte-900: #0b2e2b;
+  --color-forte-950: #061c1a;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
 body {
-  background: #f6f7f7;
+  background: var(--color-areia-50);
   color: #10201f;
+  -webkit-font-smoothing: antialiased;
 }
+
+/* sombra suave padrão dos cartões */
+.cartao {
+  background: #fff;
+  border-radius: 1rem;
+  box-shadow: 0 0 0 1px rgb(16 32 31 / 0.05), 0 1px 2px rgb(16 32 31 / 0.04), 0 6px 20px -8px rgb(16 32 31 / 0.10);
+}
+
+@keyframes entrar { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.entrar { animation: entrar .25s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .entrar { animation: none; } }
 
 /* rola quando precisa, mas sem a barra cinza (menu lateral) */
 .sem-barra { scrollbar-width: none; }

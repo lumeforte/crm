@@ -120,10 +120,10 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
         {aba === "geral" && (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Indicador rotulo="Valor do negócio" valor={brl(card.valor)} detalhe={card.potencia_kwp ? `${numero(card.potencia_kwp, 2)} kWp` : "sem proposta ainda"} />
-              <Indicador rotulo="Conta de luz" valor={card.conta_luz ? brl(card.conta_luz) : "—"} detalhe={card.consumo_kwh ? `${numero(card.consumo_kwh)} kWh/mês` : "por mês"} />
-              <Indicador rotulo="Último contato" valor={card.ultimo_contato_em ? `${diasSemContato}d` : "nunca"} detalhe={card.ultimo_contato_em ? dataHora(card.ultimo_contato_em) : "registre o primeiro contato"} />
-              <Indicador rotulo="Tarefas pendentes" valor={pendentes} detalhe={card.agendado_em ? `Agendado: ${dataHora(card.agendado_em)}` : "nenhum agendamento"} />
+              <Indicador icone="dinheiro" tom="forte" rotulo="Valor do negócio" valor={brl(card.valor)} detalhe={card.potencia_kwp ? `${numero(card.potencia_kwp, 2)} kWp` : "sem proposta ainda"} />
+              <Indicador icone="sol" tom="lume" rotulo="Conta de luz" valor={card.conta_luz ? brl(card.conta_luz) : "—"} detalhe={card.consumo_kwh ? `${numero(card.consumo_kwh)} kWh/mês` : "por mês"} />
+              <Indicador icone="conversa" tom="roxo" rotulo="Último contato" valor={card.ultimo_contato_em ? `${diasSemContato}d` : "nunca"} detalhe={card.ultimo_contato_em ? dataHora(card.ultimo_contato_em) : "registre o primeiro contato"} />
+              <Indicador icone="tarefa" tom="azul" rotulo="Tarefas pendentes" valor={pendentes} detalhe={card.agendado_em ? `Agendado: ${dataHora(card.agendado_em)}` : "nenhum agendamento"} />
             </div>
 
             <div className="grid gap-6 lg:grid-cols-5">

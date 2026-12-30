@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -10,7 +11,7 @@ export type Usuario = {
 };
 
 /** Usuário logado + permissões. A tela usa isso só para mostrar/esconder botões: quem decide é o banco (RLS). */
-export async function usuarioAtual(): Promise<Usuario> {
+export const usuarioAtual = cache(async function usuarioAtual(): Promise<Usuario> {
   const supabase = await supabaseServer();
   const { data: claims } = await supabase.auth.getClaims();
   const id = claims?.claims?.sub;
@@ -31,4 +32,4 @@ export async function usuarioAtual(): Promise<Usuario> {
     unidade_id: perfil.unidade_id,
     permissoes: (perms ?? []).map((p) => p.acao),
   };
-}
+});

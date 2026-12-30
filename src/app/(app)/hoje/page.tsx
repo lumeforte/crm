@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
-import { Cabecalho, Conteudo, Cartao, Carregando, Vazio, Indicador, botao } from "@/components/ui";
+import { Conteudo, Cartao, Carregando, Vazio, Indicador, botao } from "@/components/ui";
 import { DIA_MS, dataHora, brl } from "@/lib/formato";
 import { agoraDaRequisicao } from "@/lib/tempo";
 import { alternarTarefa } from "../cards/[id]/actions";
@@ -53,13 +53,36 @@ async function MeuDia() {
 
   return (
     <>
-      <Cabecalho titulo={`${saudacao(horaBR.getUTCHours())}, ${primeiroNome}`} subtitulo="O que precisa da sua atenção hoje." />
       <Conteudo largo>
+        <section className="entrar relative mt-4 overflow-hidden rounded-3xl bg-gradient-to-br from-forte-800 via-forte-900 to-forte-950 px-6 py-7 text-white shadow-lg shadow-forte-900/20 md:px-8">
+          <svg viewBox="0 0 200 200" className="pointer-events-none absolute -right-10 -top-16 h-64 w-64 text-lume-400/25" aria-hidden="true">
+            <circle cx="100" cy="100" r="38" fill="currentColor" />
+            {Array.from({ length: 12 }, (_, i) => (
+              <rect key={i} x="97" y="22" width="6" height="30" rx="3" fill="currentColor" transform={`rotate(${i * 30} 100 100)`} />
+            ))}
+          </svg>
+          <p className="text-sm font-medium text-lume-300 first-letter:uppercase">
+            {new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(t)}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">{saudacao(horaBR.getUTCHours())}, {primeiroNome}</h1>
+          <p className="mt-1 max-w-lg text-sm text-forte-100/80">
+            {(tarefas?.length ?? 0) + semContato.length === 0
+              ? "Tudo em dia por aqui. Bom momento para buscar novos clientes."
+              : `Você tem ${tarefas?.length ?? 0} ${tarefas?.length === 1 ? "tarefa" : "tarefas"} e ${semContato.length} ${semContato.length === 1 ? "cliente esperando" : "clientes esperando"} retorno.`}
+          </p>
+          <div className="relative mt-5 flex flex-wrap gap-2">
+            <Link href="/funil/leads" className={botao.destaque}>Novo cliente</Link>
+            <Link href="/funil/vendas" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15">
+              Funil de vendas
+            </Link>
+          </div>
+        </section>
+
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Indicador rotulo="Tarefas para hoje" valor={tarefas?.length ?? 0} detalhe="incluindo atrasadas" />
-          <Indicador rotulo="Clientes sem contato" valor={semContato.length} detalhe="passaram do prazo da etapa" />
-          <Indicador rotulo="Contatos registrados hoje" valor={contatosHoje ?? 0} detalhe={metas.ligacoes_dia ? `meta: ${metas.ligacoes_dia}` : undefined} />
-          <Indicador rotulo="Vendido no mês" valor={brl(vendido)} detalhe={metas.faturamento_mensal_vendedor ? `meta: ${brl(metas.faturamento_mensal_vendedor)}` : `${vendasMes?.length ?? 0} vendas`} />
+          <Indicador icone="tarefa" tom="azul" rotulo="Tarefas para hoje" valor={tarefas?.length ?? 0} detalhe="incluindo atrasadas" />
+          <Indicador icone="alerta" tom="lume" alerta={semContato.length > 0} rotulo="Clientes sem contato" valor={semContato.length} detalhe="passaram do prazo da etapa" />
+          <Indicador icone="telefone" tom="roxo" rotulo="Contatos hoje" valor={contatosHoje ?? 0} detalhe={metas.ligacoes_dia ? `meta: ${metas.ligacoes_dia} · ${Math.min(100, Math.round(((contatosHoje ?? 0) / metas.ligacoes_dia) * 100))}%` : undefined} />
+          <Indicador icone="dinheiro" tom="forte" rotulo="Vendido no mês" valor={brl(vendido)} detalhe={metas.faturamento_mensal_vendedor ? `meta: ${brl(metas.faturamento_mensal_vendedor)}` : `${vendasMes?.length ?? 0} vendas`} />
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
@@ -72,7 +95,7 @@ async function MeuDia() {
                   return (
                     <li key={tf.id} className="flex items-center gap-3 py-2.5">
                       <form action={async () => { "use server"; await alternarTarefa(tf.id, card.id, true); }}>
-                        <button title="Concluir" className="h-5 w-5 rounded border border-slate-300 hover:border-forte-600 hover:bg-forte-50" />
+                        <button title="Concluir" aria-label={`Concluir: ${tf.titulo}`} className="h-5 w-5 rounded-md border-2 border-slate-300 transition hover:border-forte-600 hover:bg-forte-50" />
                       </form>
                       <div className="min-w-0 flex-1 text-sm">
                         <p className="text-forte-900">{tf.titulo}</p>
@@ -111,7 +134,7 @@ async function MeuDia() {
                         <Link href={`/cards/${c.id}`} className="font-medium text-forte-900 hover:underline">{c.cliente?.nome}</Link>
                         <p className="text-xs text-slate-500">{c.pos?.etapa.nome}</p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{c.dias}d sem contato</span>
+                      <span className="shrink-0 rounded-md bg-rose-50 px-1.5 py-0.5 text-xs font-medium text-rose-700">{c.dias}d sem contato</span>
                     </li>
                   ))}
                 </ul>

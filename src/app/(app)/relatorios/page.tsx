@@ -65,10 +65,10 @@ async function Relatorios() {
   return (
     <Conteudo largo>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Indicador rotulo="Vendido no mês" valor={brl(totalMes)} detalhe={metas.faturamento_mensal_unidade ? `${Math.round((totalMes / metas.faturamento_mensal_unidade) * 100)}% da meta` : `${doMes.length} vendas`} />
-        <Indicador rotulo="Ticket médio" valor={brl(doMes.length ? totalMes / doMes.length : 0)} detalhe="vendas do mês" />
-        <Indicador rotulo="Novos clientes no mês" valor={criadosMes ?? 0} />
-        <Indicador rotulo="Em negociação" valor={brl(porEtapa.filter((e) => e.tipo === "normal").reduce((s, e) => s + e.valor, 0))} detalhe="funil de vendas aberto" />
+        <Indicador icone="dinheiro" tom="forte" rotulo="Vendido no mês" valor={brl(totalMes)} detalhe={metas.faturamento_mensal_unidade ? `${Math.round((totalMes / metas.faturamento_mensal_unidade) * 100)}% da meta` : `${doMes.length} vendas`} />
+        <Indicador icone="vendas" tom="lume" rotulo="Ticket médio" valor={brl(doMes.length ? totalMes / doMes.length : 0)} detalhe="vendas do mês" />
+        <Indicador icone="clientes" tom="azul" rotulo="Novos clientes no mês" valor={criadosMes ?? 0} />
+        <Indicador icone="propostas" tom="roxo" rotulo="Em negociação" valor={brl(porEtapa.filter((e) => e.tipo === "normal").reduce((s, e) => s + e.valor, 0))} detalhe="funil de vendas aberto" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
-import { usuarioAtual } from "@/lib/auth";
 
 import { erroAmigavel, type Resultado } from "@/lib/resultado";
 import { lerNumero } from "@/lib/formato";
@@ -30,27 +29,13 @@ export async function novoCard(funil: string, form: FormData): Promise<Resultado
   if (!nome) return { ok: false, erro: "Informe o nome do cliente." };
   if (!telefone) return { ok: false, erro: "Informe o telefone." };
 
-  const eu = await usuarioAtual();
   const supabase = await supabaseServer();
-
-  const { data: cliente, error: e1 } = await supabase
-    .from("clientes").insert({ nome, telefone }).select("id").single();
-  if (e1) return { ok: false, erro: erroAmigavel(e1.message) };
-
-  const { data: card, error: e2 } = await supabase
-    .from("cards")
-    .insert({ cliente_id: cliente.id, unidade_id: eu.unidade_id, origem, conta_luz: contaLuz })
-    .select("id").single();
-  if (e2) return { ok: false, erro: erroAmigavel(e2.message) };
-
-  const { data: etapa } = await supabase
-    .from("etapas").select("id").eq("funil_id", funil).order("ordem").limit(1).single();
-  if (etapa) {
-    const { error: e3 } = await supabase.rpc("mover_card", { p_card: card.id, p_etapa: etapa.id });
-    if (e3) return { ok: false, erro: erroAmigavel(e3.message) };
-  }
+  const { data: id, error } = await supabase.rpc("criar_lead", {
+    p_nome: nome, p_telefone: telefone, p_funil: funil, p_origem: origem, p_conta_luz: contaLuz,
+  });
+  if (error) return { ok: false, erro: erroAmigavel(error.message) };
   revalidatePath("/", "layout");
-  return { ok: true, id: card.id };
+  return { ok: true, id: id as string };
 }
 
 /** Registra ligação/WhatsApp/visita — é isso que zera o alerta de "sem contato". */

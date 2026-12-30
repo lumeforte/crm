@@ -30,7 +30,7 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
   const usuario = await usuarioAtual();
   const supabase = await supabaseServer();
 
-  const [{ data: etapas }, { data: posicoes }, { data: motivos }] = await Promise.all([
+  const [{ data: etapas }, { data: posicoes }, { data: motivos }, { data: vendedores }] = await Promise.all([
     supabase.from("etapas").select("id, nome, ordem, tipo, dias_alerta, instrucao").eq("funil_id", funil).order("ordem"),
     supabase
       .from("card_posicoes")
@@ -40,10 +40,10 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
           responsavel:perfis!cards_responsavel_id_fkey(nome))`)
       .eq("funil_id", funil),
     supabase.from("motivos_perda").select("id, nome").order("ordem"),
+    funil === "leads"
+      ? supabase.from("perfis").select("id, nome").eq("ativo", true).in("papel", ["vendedor", "gestor", "admin"]).order("nome")
+      : Promise.resolve({ data: [] as { id: string; nome: string }[] }),
   ]);
-  const { data: vendedores } = funil === "leads"
-    ? await supabase.from("perfis").select("id, nome").eq("ativo", true).in("papel", ["vendedor", "gestor", "admin"]).order("nome")
-    : { data: [] };
 
   const cards: CardQuadro[] = (posicoes ?? []).map((p) => {
     const c = p.card as unknown as {

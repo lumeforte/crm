@@ -26,9 +26,15 @@ export async function contratoRapido(propostaId: string, f: FormData): Promise<R
   if (documento && documento.length !== 11 && documento.length !== 14) {
     return { ok: false, erro: "CPF deve ter 11 números e CNPJ, 14." };
   }
+  if (documento.length === 14 && (!texto(f, "representante_nome") || texto(f, "representante_cpf").replace(/\D/g, "").length !== 11)) {
+    return { ok: false, erro: "Para empresa, informe o nome e o CPF (11 números) do representante legal." };
+  }
   const { error } = await supabase.from("clientes").update({
     tipo_pessoa: documento.length === 14 ? "pj" : "pf",
     documento: ouNulo(texto(f, "documento")),
+    rg: documento.length === 14 ? null : ouNulo(texto(f, "rg")),
+    representante_nome: documento.length === 14 ? ouNulo(texto(f, "representante_nome")) : null,
+    representante_cpf: documento.length === 14 ? ouNulo(texto(f, "representante_cpf")) : null,
     email: ouNulo(texto(f, "email")),
     cep: ouNulo(texto(f, "cep")),
     logradouro: ouNulo(texto(f, "logradouro")),

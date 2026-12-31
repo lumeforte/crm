@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
 import { Cabecalho, Carregando } from "@/components/ui";
+import { configSupabase } from "@/lib/supabase/config";
 import { Quadro, type CardQuadro, type EtapaQuadro } from "./quadro";
 
 const FUNIS_VALIDOS = ["leads", "vendas", "engenharia", "posvenda"];
@@ -77,6 +78,8 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
     <>
       <Cabecalho titulo={`Funil de ${NOMES[funil]}`} subtitulo={DESCRICOES[funil]} />
       <Quadro
+        supabaseUrl={configSupabase().url}
+        supabaseChave={configSupabase().chave}
         funil={funil}
         etapas={(etapas ?? []) as EtapaQuadro[]}
         cards={cards}

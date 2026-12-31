@@ -27,6 +27,9 @@ export async function salvarCliente(clienteId: string, cardId: string, f: FormDa
     nome,
     tipo_pessoa: texto(f, "tipo_pessoa") === "pj" ? "pj" : "pf",
     documento: textoOuNulo(f, "documento"),
+    rg: textoOuNulo(f, "rg"),
+    representante_nome: textoOuNulo(f, "representante_nome"),
+    representante_cpf: textoOuNulo(f, "representante_cpf"),
     telefone: textoOuNulo(f, "telefone"),
     email: textoOuNulo(f, "email"),
     cep: textoOuNulo(f, "cep"),
@@ -146,9 +149,20 @@ export async function novaProposta(cardId: string, f: FormData): Promise<Resulta
 }
 
 type Cliente = {
-  nome: string; tipo_pessoa: string; documento: string | null; logradouro: string | null; numero: string | null;
+  nome: string; tipo_pessoa: string; documento: string | null;
+  rg?: string | null; representante_nome?: string | null; representante_cpf?: string | null; logradouro: string | null; numero: string | null;
   bairro: string | null; cidade: string | null; uf: string | null; cep: string | null;
 };
+
+/** "Fulano, CPF 000, RG 000" ou "Empresa X, CNPJ 000, neste ato representada por Fulano, CPF 000". */
+function qualificacao(c: Cliente): string | null {
+  if (!c.documento) return null; // sem documento, o contrato marca [PREENCHER]
+  if (c.tipo_pessoa === "pj") {
+    if (!c.representante_nome || !c.representante_cpf) return null;
+    return `${c.nome}, pessoa jurídica inscrita no CNPJ sob nº ${c.documento}, neste ato representada por ${c.representante_nome}, CPF ${c.representante_cpf}`;
+  }
+  return `${c.nome}, CPF ${c.documento}${c.rg ? `, RG ${c.rg}` : ""}`;
+}
 
 const enderecoCompleto = (c: Partial<Cliente>) =>
   [
@@ -182,6 +196,8 @@ export async function gerarContrato(cardId: string, f: FormData): Promise<Result
       tipo_documento: cliente.tipo_pessoa === "pj" ? "CNPJ" : "CPF",
       documento: cliente.documento,
       endereco: enderecoCompleto(cliente),
+      qualificacao: qualificacao(cliente),
+      representante_cpf: cliente.tipo_pessoa === "pj" ? cliente.representante_cpf ?? null : null,
     },
     empresa: {
       razao_social: empresa?.razao_social, cnpj: empresa?.cnpj, endereco: empresa?.endereco,
@@ -218,6 +234,13 @@ export async function gerarContrato(cardId: string, f: FormData): Promise<Result
 
 export async function excluirCard(cardId: string): Promise<Resultado> {
   const supabase = await supabaseServer();
+  const [{ count: assinados }, { data: arquivos }] = await Promise.all([
+    supabase.from("contratos").select("id", { count: "exact", head: true }).eq("card_id", cardId).eq("status", "assinado"),
+    supabase.from("anexos").select("caminho").eq("card_id", cardId),
+  ]);
+  if (assinados) return { ok: false, erro: "Este cliente tem contrato assinado e não pode ser excluído. Marque como perdido, se for o caso." };
+  // os arquivos saem do cofre antes: depois que o card some, ninguém mais teria permissão sobre eles
+  if (arquivos?.length) await supabase.storage.from("anexos").remove(arquivos.map((a) => a.caminho));
   const { error } = await supabase.rpc("excluir_card", { p_card: cardId });
   if (error) return { ok: false, erro: /contrato assinado/.test(error.message) ? "Este cliente tem contrato assinado e não pode ser excluído. Marque como perdido, se for o caso." : erroAmigavel(error.message) };
   revalidatePath("/", "layout");

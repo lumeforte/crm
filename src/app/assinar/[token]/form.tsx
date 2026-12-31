@@ -22,7 +22,7 @@ export function FormAssinar({ token }: { token: string }) {
       <h2 className="text-[15px] font-semibold text-forte-900">Assinar</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block"><span className="text-sm font-medium text-slate-700">Nome completo</span><input name="nome" required autoComplete="name" className={estiloCampo} /></label>
-        <label className="block"><span className="text-sm font-medium text-slate-700">CPF ou CNPJ</span><input name="documento" required inputMode="numeric" className={estiloCampo} /></label>
+        <label className="block"><span className="text-sm font-medium text-slate-700">CPF ou CNPJ (empresa: o seu CPF de representante também vale)</span><input name="documento" required inputMode="numeric" className={estiloCampo} /></label>
       </div>
       <label className="flex items-start gap-3 text-sm text-slate-700">
         <input type="checkbox" name="aceite" required className="mt-1 h-4 w-4" />

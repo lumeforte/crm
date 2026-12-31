@@ -20,7 +20,7 @@ await db.exec(`
   grant execute on all functions in schema auth to authenticated, anon;
   alter default privileges in schema public grant execute on functions to authenticated, anon;
 `);
-for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql", "20261231000008_ranking.sql", "20261231000009_contagens.sql", "20261231000010_agenda.sql", "20261231000011_excluir_card.sql", "20261231000012_assinatura.sql", "20261231000013_receber_leads.sql", "20261231000014_compras_financeiro.sql"]) {
+for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql", "20261231000008_ranking.sql", "20261231000009_contagens.sql", "20261231000010_agenda.sql", "20261231000011_excluir_card.sql", "20261231000012_assinatura.sql", "20261231000013_receber_leads.sql", "20261231000014_compras_financeiro.sql", "20261231000015_anexos_metas_contas.sql", "20261231000016_assinatura_representante.sql"]) {
   await db.exec(readFileSync(`${MIG}/${f}`, "utf8"));
 }
 
@@ -313,6 +313,66 @@ await espera("vendedor vê kits para proposta sem custo", async () => {
     if (r.rows.some((x) => x.perfil_id !== U.vendB)) throw new Error("viu de outro");
   });
   await espera("vendedor não muda o próprio %", async () => como("vendA", `insert into comissao_percentuais (perfil_id, pct) values ($1, 50) on conflict (perfil_id) do update set pct=50`, [U.vendA]), true);
+}
+
+// anexos
+{
+  const cid = (await como("vendA", `select criar_lead('Anexo A','11933330000','vendas') id`)).rows[0].id;
+  await espera("vendedor anexa arquivo no próprio card", async () =>
+    como("vendA", `insert into anexos (card_id, nome, caminho, categoria) values ($1::uuid,'conta.pdf',$2,'conta_luz')`, [cid, cid + '/conta.pdf']));
+  await espera("caminho fora da pasta do card é recusado", async () =>
+    como("vendA", `insert into anexos (card_id, nome, caminho) values ($1,'x.pdf','outra/x.pdf')`, [cid]), true);
+  await espera("vendedor B não vê anexo do card do A", async () => {
+    const r = await como("vendB", `select count(*)::int n from anexos where card_id=$1`, [cid]);
+    if (r.rows[0].n !== 0) throw new Error("viu");
+  });
+  await espera("vendedor B não anexa no card do A", async () =>
+    como("vendB", `insert into anexos (card_id, nome, caminho) values ($1::uuid,'y.pdf',$2)`, [cid, cid + '/y.pdf']), true);
+}
+// modelo de contrato ganhou a qualificação PF/PJ
+await espera("modelo ativo usa cliente.qualificacao", async () => {
+  const r = await db.query(`select count(*)::int n, bool_and(corpo like '%{{cliente.qualificacao}}%') q from contrato_modelos where ativo`);
+  if (r.rows[0].n !== 1 || !r.rows[0].q) throw new Error(JSON.stringify(r.rows));
+});
+// metas por mês
+await espera("meta: unidade > mês > padrão", async () => {
+  await db.query(`update config set valor = valor || '{"faturamento_mensal_unidade": 100, "faturamento_mensal_vendedor": 10}' where chave='metas'`);
+  await como("admin", `insert into metas_mes (mes, faturamento_unidade, faturamento_vendedor) values ('2027-03', 200, 20)`);
+  await como("admin", `insert into metas_mes (mes, unidade_id, faturamento_unidade) values ('2027-03', $1, 300)`, [un.id]);
+  const a = (await como("vendA", `select * from meta_do_mes('2027-02', $1)`, [un.id])).rows[0];
+  const b = (await como("vendA", `select * from meta_do_mes('2027-03', null)`)).rows[0];
+  const c = (await como("vendA", `select * from meta_do_mes('2027-03', $1)`, [un.id])).rows[0];
+  if (Number(a.faturamento_unidade) !== 100 || Number(b.faturamento_unidade) !== 200 || Number(c.faturamento_unidade) !== 300 || Number(c.faturamento_vendedor) !== 20)
+    throw new Error(JSON.stringify([a, b, c]));
+});
+await espera("vendedor não muda meta", async () => como("vendA", `insert into metas_mes (mes, faturamento_unidade) values ('2027-04', 1)`), true);
+await espera("ranking por unidade lista as unidades", async () => {
+  const r = await como("admin", `select * from ranking_unidades(current_date - 365, current_date)`);
+  if (!r.rows.length || r.rows[0].total === null) throw new Error(JSON.stringify(r.rows));
+});
+// contas a pagar
+await espera("vendedor não vê contas a pagar", async () => {
+  await como("admin", `insert into contas_pagar (descricao, valor, vencimento) values ('Aluguel avulso', 3000, current_date)`);
+  const r = await como("vendA", `select count(*)::int n from contas_pagar`);
+  if (r.rows[0].n !== 0) throw new Error("viu");
+});
+await espera("contas fixas geram uma vez por mês, dia 31 vira fim do mês", async () => {
+  await como("admin", `insert into contas_fixas (descricao, valor, dia_vencimento) values ('Internet', 150, 31)`);
+  const n1 = (await como("admin", `select gerar_contas_fixas('2027-04') n`)).rows[0].n;
+  const n2 = (await como("admin", `select gerar_contas_fixas('2027-04') n`)).rows[0].n;
+  const v = (await db.query(`select vencimento::text v from contas_pagar where mes_fixa='2027-04'`)).rows[0].v;
+  if (n1 !== 1 || n2 !== 0 || v !== "2027-04-30") throw new Error(JSON.stringify({ n1, n2, v }));
+});
+await espera("vendedor não gera contas fixas", async () => como("vendA", `select gerar_contas_fixas('2027-05')`), true);
+
+// contrato PJ: o representante assina com o próprio CPF
+{
+  const cid = (await como("vendA", `select criar_lead('Empresa PJ','11944440000','vendas') id`)).rows[0].id;
+  const mod = (await db.query(`select id from contrato_modelos where ativo limit 1`)).rows[0].id;
+  const ct = (await como("vendA", `insert into contratos (card_id, modelo_id, dados) values ($1,$2,'{"cliente":{"documento":"11.222.333/0001-81","representante_cpf":"529.982.247-25"}}') returning id`, [cid, mod])).rows[0].id;
+  const tk = (await como("vendA", `insert into assinaturas (contrato_id, texto_sha256) values ($1,'abc') returning token`, [ct])).rows[0].token;
+  await espera("CPF qualquer não assina contrato PJ", async () => como("anon_", `select assinar_contrato($1,'Fulano Representante','111.111.111-11','1.1.1.1','t')`, [tk]), true, "não confere");
+  await espera("representante assina com o próprio CPF", async () => como("anon_", `select assinar_contrato($1,'Fulano Representante','52998224725','1.1.1.1','t')`, [tk]));
 }
 
 console.log(`\n${ok} passaram, ${falhas} falharam`);

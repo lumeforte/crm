@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/auth";
@@ -56,7 +57,7 @@ async function Configuracoes() {
         </Cartao>
 
         <div className="space-y-6">
-          <Cartao titulo="Metas">
+          <Cartao titulo="Metas" acoes={<Link href="/configuracoes/metas" className={botao.link}>Metas por mês e unidade →</Link>}>
             <FormAcao acao={salvarMetas} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Campo rotulo="Faturamento mensal da unidade (R$)" nome="faturamento_mensal_unidade" valor={metas.faturamento_mensal_unidade} />

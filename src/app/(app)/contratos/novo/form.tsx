@@ -25,6 +25,8 @@ export function FormContratoRapido({ propostaId, resumo, cliente = {}, kits = []
   propostaId: string | null; resumo?: Resumo; cliente?: Record<string, string | null>; kits?: KitOpcao[];
 }) {
   const direto = !propostaId;
+  const [documento, setDocumento] = useState(cliente.documento ?? "");
+  const pj = documento.replace(/\D/g, "").length === 14;
   const [nome, setNome] = useState("");
   const [qtd, setQtd] = useState("");
   const [watts, setWatts] = useState("610");
@@ -89,8 +91,16 @@ export function FormContratoRapido({ propostaId, resumo, cliente = {}, kits = []
                 <Rotulo texto="Telefone / WhatsApp *"><input name="telefone" required inputMode="tel" className={estiloCampo} placeholder="(11) 99999-9999" /></Rotulo>
               </>
             )}
-            <Rotulo texto={direto ? "CPF ou CNPJ *" : "CPF ou CNPJ"}><input name="documento" required={direto} defaultValue={cliente.documento ?? ""} inputMode="numeric" className={estiloCampo} placeholder="Só números ou com pontos" /></Rotulo>
+            <Rotulo texto={direto ? "CPF ou CNPJ *" : "CPF ou CNPJ"}><input name="documento" required={direto} value={documento} onChange={(e) => setDocumento(e.target.value)} inputMode="numeric" className={estiloCampo} placeholder="Só números ou com pontos" /></Rotulo>
             <Rotulo texto="E-mail"><input name="email" type="email" defaultValue={cliente.email ?? ""} className={estiloCampo} placeholder="Opcional" /></Rotulo>
+            {pj ? (
+              <>
+                <Rotulo texto="Representante legal *"><input name="representante_nome" required defaultValue={cliente.representante_nome ?? ""} className={estiloCampo} placeholder="Quem assina pela empresa" /></Rotulo>
+                <Rotulo texto="CPF do representante *"><input name="representante_cpf" required defaultValue={cliente.representante_cpf ?? ""} inputMode="numeric" className={estiloCampo} /></Rotulo>
+              </>
+            ) : (
+              <Rotulo texto="RG"><input name="rg" defaultValue={cliente.rg ?? ""} className={estiloCampo} placeholder="Opcional" /></Rotulo>
+            )}
           </div>
         </section>
 

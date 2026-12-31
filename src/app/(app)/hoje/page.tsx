@@ -26,7 +26,7 @@ async function MeuDia() {
   const inicioDoDia = new Date(Date.parse(fimDoDia) - DIA_MS + 1000).toISOString();
   const inicioMes = `${horaBR.toISOString().slice(0, 7)}-01`;
 
-  const [{ data: tarefas }, { data: meusCards }, { data: agenda }, { data: vendasMes }, { data: metasCfg }, { data: ranking }, { data: contagens }, { count: ligacoesCrm }, { count: propostasHoje }] = await Promise.all([
+  const [{ data: tarefas }, { data: meusCards }, { data: agenda }, { data: vendasMes }, { data: metasCfg }, { data: ranking }, { data: contagens }, { count: ligacoesCrm }, { count: propostasHoje }, { data: metaMes }] = await Promise.all([
     supabase.from("tarefas").select("id, titulo, prazo, card:cards(id, numero, cliente:clientes(nome))")
       .eq("responsavel_id", eu.id).is("concluida_em", null).or(`prazo.is.null,prazo.lte.${fimDoDia}`).order("prazo", { nullsFirst: false }).limit(50),
     supabase.from("cards").select("id, numero, ultimo_contato_em, criado_em, valor, cliente:clientes(nome, telefone), posicoes:card_posicoes(funil_id, etapa:etapas(nome, dias_alerta, tipo))")
@@ -39,6 +39,7 @@ async function MeuDia() {
     supabase.from("contagens").select("tipo").eq("autor_id", eu.id).gte("criado_em", inicioDoDia),
     supabase.from("atividades").select("id", { count: "exact", head: true }).eq("autor_id", eu.id).in("tipo", ["ligacao", "whatsapp"]).gte("criado_em", inicioDoDia),
     supabase.from("propostas").select("id", { count: "exact", head: true }).eq("criado_por", eu.id).gte("criado_em", inicioDoDia),
+    supabase.rpc("meta_do_mes", { p_mes: inicioMes.slice(0, 7), p_unidade: eu.unidade_id }).maybeSingle(),
   ]);
 
   type CardAlerta = { id: string; numero: number; ultimo_contato_em: string | null; criado_em: string; valor: number | null;
@@ -52,9 +53,10 @@ async function MeuDia() {
     .filter((c) => c.pos && c.dias >= (c.pos.etapa.dias_alerta ?? 0))
     .sort((a, b) => b.dias - a.dias);
 
-  const metas = (metasCfg?.valor ?? {}) as {
-    ligacoes_dia?: number; faturamento_mensal_vendedor?: number; propostas_dia?: number;
-    visitas_dia?: number; followups_dia?: number; prospeccoes_dia?: number;
+  const metas = {
+    ...((metasCfg?.valor ?? {}) as { ligacoes_dia?: number; propostas_dia?: number; visitas_dia?: number; followups_dia?: number; prospeccoes_dia?: number }),
+    // meta de faturamento do mês: da unidade > do mês > padrão (Configurações → Metas por mês)
+    faturamento_mensal_vendedor: Number((metaMes as { faturamento_vendedor: number | null } | null)?.faturamento_vendedor ?? 0) || undefined,
   };
   const manual = (tipo: string) => (contagens ?? []).filter((c) => c.tipo === tipo).length;
   const itensHoje: ItemContagem[] = [

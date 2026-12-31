@@ -7,6 +7,8 @@ import { Cabecalho, Cartao, Carregando, Campo, Selecao, AreaTexto, Selo, Vazio, 
 import { FormAcao, BotaoEnviar } from "@/components/form-acao";
 import { Icone } from "@/components/icone";
 import { BotaoExcluirCard } from "./excluir";
+import { Anexos, type ArquivoCard } from "./anexos";
+import { configSupabase } from "@/lib/supabase/config";
 import { brl, numero, data, dataHora, ORIGENS, SITUACAO, STATUS_DOC, TIPOS_ATIVIDADE, DIA_MS } from "@/lib/formato";
 import { agoraDaRequisicao } from "@/lib/tempo";
 import { PREMISSAS_PADRAO, type Premissas } from "@/lib/solar";
@@ -18,6 +20,7 @@ const ABAS = [
   ["dados", "Dados do cliente"],
   ["propostas", "Propostas"],
   ["contratos", "Contratos"],
+  ["arquivos", "Arquivos"],
   ["historico", "Histórico"],
 ] as const;
 
@@ -35,6 +38,7 @@ type Cliente = {
   id: string; nome: string; tipo_pessoa: string; documento: string | null; telefone: string | null; email: string | null;
   cep: string | null; logradouro: string | null; numero: string | null; bairro: string | null; cidade: string | null; uf: string | null;
   consentimento_marketing: boolean;
+  rg: string | null; representante_nome: string | null; representante_cpf: string | null;
 };
 
 async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "params" | "searchParams">) {
@@ -222,6 +226,8 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
           </>
         )}
 
+        {aba === "arquivos" && <Arquivos cardId={id} eu={eu.id} leitura={leitura} podeExcluirTodos={eu.permissoes.includes("cards.excluir")} />}
+
         {aba === "dados" && (
           <Cartao titulo="Dados do cliente">
             <FormAcao acao={salvarCliente.bind(null, cliente.id, id)} className="space-y-4">
@@ -230,7 +236,10 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
                 <Selecao rotulo="Tipo" nome="tipo_pessoa" valor={cliente.tipo_pessoa} opcoes={[["pf", "Pessoa física"], ["pj", "Empresa"]]} className="sm:col-span-2" desativado={leitura} />
                 <Campo rotulo="CPF / CNPJ" nome="documento" valor={cliente.documento} className="sm:col-span-2" desativado={leitura}
                   ajuda="Só é preciso para o contrato." />
+                <Campo rotulo="RG (pessoa física)" nome="rg" valor={cliente.rg} className="sm:col-span-2" desativado={leitura} />
                 <Campo rotulo="Telefone / WhatsApp" nome="telefone" valor={cliente.telefone} className="sm:col-span-2" desativado={leitura} />
+                <Campo rotulo="Representante legal (empresa)" nome="representante_nome" valor={cliente.representante_nome} className="sm:col-span-3" desativado={leitura} ajuda="Quem assina pela empresa." />
+                <Campo rotulo="CPF do representante" nome="representante_cpf" valor={cliente.representante_cpf} className="sm:col-span-3" desativado={leitura} />
                 <Campo rotulo="E-mail" nome="email" tipo="email" valor={cliente.email} className="sm:col-span-2" desativado={leitura} />
                 <Campo rotulo="CEP" nome="cep" valor={cliente.cep} className="sm:col-span-2" desativado={leitura} />
                 <Campo rotulo="Rua / avenida" nome="logradouro" valor={cliente.logradouro} className="sm:col-span-3" desativado={leitura} />
@@ -369,3 +378,22 @@ function paraCampoDataHora(v: string | null) {
   return d.toISOString().slice(0, 16);
 }
 
+
+/** Aba Arquivos: lista com links temporários (1 hora) gerados no servidor. */
+async function Arquivos({ cardId, eu, leitura, podeExcluirTodos }: { cardId: string; eu: string; leitura: boolean; podeExcluirTodos: boolean }) {
+  const supabase = await supabaseServer();
+  const { data } = await supabase.from("anexos")
+    .select("id, nome, categoria, caminho, tamanho, tipo_mime, criado_em, criado_por, autor:perfis(nome)")
+    .eq("card_id", cardId).order("criado_em", { ascending: false });
+  const lista = data ?? [];
+  const { data: links } = lista.length
+    ? await supabase.storage.from("anexos").createSignedUrls(lista.map((a) => a.caminho), 3600)
+    : { data: [] };
+  const url = new Map((links ?? []).map((l) => [l.path, l.signedUrl]));
+  const arquivos: ArquivoCard[] = lista.map((a) => ({
+    id: a.id, nome: a.nome, categoria: a.categoria, tamanho: a.tamanho, tipo_mime: a.tipo_mime, criado_em: a.criado_em,
+    autor: (a.autor as unknown as { nome: string } | null)?.nome ?? null, url: url.get(a.caminho) ?? null, meu: a.criado_por === eu,
+  }));
+  const { url: supabaseUrl, chave } = configSupabase();
+  return <Anexos cardId={cardId} arquivos={arquivos} podeEnviar={!leitura} podeExcluirTodos={podeExcluirTodos} supabaseUrl={supabaseUrl} supabaseChave={chave} />;
+}

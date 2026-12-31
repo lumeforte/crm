@@ -57,6 +57,7 @@ async function Financeiro({ searchParams }: { searchParams: PageProps<"/financei
         <Link href={`/financeiro?mes=${anterior}`} className={botao.secundario}>←</Link>
         <span className="min-w-40 text-center text-lg font-semibold text-forte-900">{MESES[m - 1][0].toUpperCase() + MESES[m - 1].slice(1)} de {ano}</span>
         <Link href={`/financeiro?mes=${proximo}`} className={botao.secundario}>→</Link>
+        {pode && <Link href={`/financeiro/contas?mes=${mes}`} className={`${botao.destaque} ml-auto`}>Contas a pagar</Link>}
       </div>
 
       {pode && (

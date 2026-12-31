@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ORIGENS } from "@/lib/formato";
 import { Icone } from "@/components/icone";
 import { moverCard, novoCard, registrarAtividade, enviarParaVendas } from "../actions";
+import { AoVivo } from "./ao-vivo";
 
 export type EtapaQuadro = {
   id: string;
@@ -52,6 +53,8 @@ export function Quadro(props: {
   podeCriar: boolean;
   somenteLeitura: boolean;
   agora: number;
+  supabaseUrl?: string;
+  supabaseChave?: string;
 }) {
   const { etapas, motivos, vendedores, usuarioId, podeCriar, somenteLeitura, agora, funil } = props;
   const [cards, setCards] = useState(props.cards);
@@ -105,7 +108,7 @@ export function Quadro(props: {
   const [aviso, setAviso] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [vendedor, setVendedor] = useState("");
-  const [, iniciar] = useTransition();
+  const [salvandoMov, iniciar] = useTransition();
 
   // mantém a lista em dia quando o servidor manda dados novos
   const [base, setBase] = useState(props.cards);
@@ -144,6 +147,7 @@ export function Quadro(props: {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
+      <AoVivo url={props.supabaseUrl ?? ""} chave={props.supabaseChave ?? ""} pausado={!!arrastando || salvandoMov} />
       <div className="flex flex-wrap items-center gap-3 px-6 pb-5 pt-3 md:px-10">
         <label className="relative w-full max-w-sm">
           <span className="sr-only">Buscar</span>

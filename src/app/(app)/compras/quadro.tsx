@@ -90,7 +90,7 @@ export function QuadroCompras({ pedidos, fornecedores, agora, somenteLeitura, su
         </div>
       )}
 
-      <div ref={trilho} className={`flex min-h-0 flex-1 gap-5 overflow-x-auto px-6 pb-8 md:px-10 ${arrastando ? "" : "snap-x"}`}>
+      <div ref={trilho} className={`flex min-h-[32rem] flex-1 gap-5 overflow-x-auto px-6 pb-8 md:px-10 ${arrastando ? "" : "snap-x"}`}>
         {ETAPAS_COMPRA.map((etapa) => {
           const doStatus = visiveis.filter((p) => p.status === etapa.id);
           const total = doStatus.reduce((s, p) => s + (p.valor ?? 0), 0);

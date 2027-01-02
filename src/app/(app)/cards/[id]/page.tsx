@@ -118,7 +118,7 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
         }
       />
 
-      <nav className="mx-6 mt-2 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-areia-100 p-1 md:mx-10">
+      <nav className="mx-6 mt-2 flex w-fit shrink-0 max-w-full gap-1 overflow-x-auto rounded-xl bg-areia-100 p-1 md:mx-10">
         {ABAS.map(([chave, rotulo]) => (
           <Link key={chave} href={`/cards/${id}?aba=${chave}`} scroll={false}
             className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition ${

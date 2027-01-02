@@ -153,7 +153,7 @@ export function Quadro(props: {
         </div>
       )}
 
-      <div ref={trilho} className={`flex min-h-0 flex-1 gap-5 overflow-x-auto px-6 pb-8 md:px-10 ${arrastando ? "" : "snap-x"}`}>
+      <div ref={trilho} className={`flex min-h-[32rem] flex-1 gap-5 overflow-x-auto px-6 pb-8 md:px-10 ${arrastando ? "" : "snap-x"}`}>
         {etapas.map((etapa, indice) => {
           const lista = visiveis.filter((c) => c.etapaId === etapa.id);
           const total = lista.reduce((s, c) => s + (c.valor ?? 0), 0);

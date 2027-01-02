@@ -15,6 +15,7 @@ const GRUPOS: { titulo?: string; itens: Item[] }[] = [
     itens: [
       { href: "/funil/leads", rotulo: "Leads", icone: "leads" },
       { href: "/funil/vendas", rotulo: "Vendas", icone: "vendas" },
+      { href: "/compras", rotulo: "Compras", icone: "caixa" },
       { href: "/funil/engenharia", rotulo: "Engenharia", icone: "engenharia" },
       { href: "/funil/posvenda", rotulo: "Pós-venda", icone: "posvenda" },
     ],
@@ -32,7 +33,6 @@ const GRUPOS: { titulo?: string; itens: Item[] }[] = [
     itens: [
       { href: "/relatorios", rotulo: "Relatórios", icone: "relatorios" },
       { href: "/financeiro", rotulo: "Financeiro", icone: "dinheiro" },
-      { href: "/compras", rotulo: "Compras", icone: "caixa" },
       { href: "/equipe", rotulo: "Equipe", icone: "equipe" },
       { href: "/configuracoes", rotulo: "Configurações", icone: "config" },
     ],

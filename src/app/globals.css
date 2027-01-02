@@ -23,6 +23,7 @@
   --color-forte-950: #02142b;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-sora), var(--font-geist-sans), sans-serif;
 }
 
 body {

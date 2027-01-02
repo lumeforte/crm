@@ -20,7 +20,7 @@ await db.exec(`
   grant execute on all functions in schema auth to authenticated, anon;
   alter default privileges in schema public grant execute on functions to authenticated, anon;
 `);
-for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql", "20261231000008_ranking.sql", "20261231000009_contagens.sql", "20261231000010_agenda.sql", "20261231000011_excluir_card.sql", "20261231000012_assinatura.sql", "20261231000013_receber_leads.sql", "20261231000014_compras_financeiro.sql", "20261231000015_anexos_metas_contas.sql", "20261231000016_assinatura_representante.sql", "20270102000017_funil_compras.sql"]) {
+for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql", "20261231000008_ranking.sql", "20261231000009_contagens.sql", "20261231000010_agenda.sql", "20261231000011_excluir_card.sql", "20261231000012_assinatura.sql", "20261231000013_receber_leads.sql", "20261231000014_compras_financeiro.sql", "20261231000015_anexos_metas_contas.sql", "20261231000016_assinatura_representante.sql", "20270102000017_funil_compras.sql", "20270102000018_lead_site.sql"]) {
   await db.exec(readFileSync(`${MIG}/${f}`, "utf8"));
 }
 
@@ -441,6 +441,25 @@ await espera("vendedor não gera contas fixas", async () => como("vendA", `selec
   });
   await espera("vendedor não registra compra de material", async () => como("vendA", `insert into compras_materiais (descricao, valor) values ('x', 1)`), true);
 }
+
+// formulário do site (sem chave, sem login)
+await espera("site: telefone inválido é recusado", async () => como("anon_", `select receber_lead_site('Maria','123')`), true, "WhatsApp válido");
+await espera("site: nome vazio é recusado", async () => como("anon_", `select receber_lead_site(' ','64999990000')`), true, "nome");
+await espera("site: cria lead no funil Leads com conta e cidade", async () => {
+  await como("anon_", `select receber_lead_site('Maria Site','(64) 99999-1111','Catalão',450,'residencial',true)`);
+  const r = (await db.query(`select c.origem, c.conta_luz, c.observacoes, cl.cidade, cl.consentimento_marketing, cp.funil_id, (select count(*)::int from card_eventos e where e.card_id=c.id and e.tipo='lead') ev
+    from cards c join clientes cl on cl.id=c.cliente_id join card_posicoes cp on cp.card_id=c.id where cl.nome='Maria Site'`)).rows;
+  const x = r[0];
+  if (r.length !== 1 || x.origem !== "site" || Number(x.conta_luz) !== 450 || x.cidade !== "Catalão" || !x.consentimento_marketing || x.funil_id !== "leads" || x.ev !== 1 || !x.observacoes.includes("residencial") || !x.observacoes.includes("R$ 450,00")) throw new Error(JSON.stringify(r));
+});
+await espera("site: mesmo telefone não duplica e para de registrar após 3 envios", async () => {
+  for (let i = 0; i < 4; i++) await como("anon_", `select receber_lead_site('Maria de novo','64999991111')`);
+  const r = (await db.query(`select count(distinct c.id)::int cards, count(e.id)::int ev from cards c join clientes cl on cl.id=c.cliente_id left join card_eventos e on e.card_id=c.id and e.tipo='lead' where regexp_replace(cl.telefone,'\\D','','g')='64999991111'`)).rows[0];
+  if (r.cards !== 1 || r.ev !== 3) throw new Error(JSON.stringify(r));
+});
+await espera("site: anônimo não lê os leads", async () => {
+  await como("anon_", `select count(*)::int n from cards`);
+}, true, "permission denied");
 
 console.log(`\n${ok} passaram, ${falhas} falharam`);
 process.exit(falhas ? 1 : 0);

@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { atualizarSessao } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
+  // site público (página inicial): não precisa de sessão, então nem consulta o login (carrega mais rápido)
+  if (request.nextUrl.pathname === "/") return NextResponse.next();
   try {
     return await atualizarSessao(request);
   } catch (e) {

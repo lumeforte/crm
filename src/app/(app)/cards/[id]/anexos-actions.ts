@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
 import { erroAmigavel, type Resultado } from "@/lib/resultado";
 
-const CATEGORIAS = ["conta_luz", "documento", "telhado", "projeto", "homologacao", "instalacao", "outro"];
+const CATEGORIAS = ["conta_luz", "documento", "telhado", "projeto", "homologacao", "instalacao", "nota_fiscal", "outro"];
 
 /** Registra no card um arquivo que o navegador já enviou ao Storage. */
 export async function registrarAnexo(cardId: string, a: { nome: string; caminho: string; tamanho: number; tipo: string; categoria: string }): Promise<Resultado> {

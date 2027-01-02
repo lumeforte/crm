@@ -4,11 +4,13 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
+const PADRAO = ["card_posicoes", "cards"];
+
 /**
  * Quadro ao vivo: quando alguém da equipe move, cria ou edita um card, a tela de todo mundo atualiza.
  * O Supabase só avisa sobre cards que a pessoa pode ver (RLS). Espera o arraste terminar para não atrapalhar.
  */
-export function AoVivo({ url, chave, pausado }: { url: string; chave: string; pausado: boolean }) {
+export function AoVivo({ url, chave, pausado, tabelas = PADRAO }: { url: string; chave: string; pausado: boolean; tabelas?: string[] }) {
   const router = useRouter();
   const pausa = useRef(pausado);
   const pendente = useRef(false);
@@ -29,10 +31,9 @@ export function AoVivo({ url, chave, pausado }: { url: string; chave: string; pa
         router.refresh();
       }, 800);
     };
-    const canal = supabase.channel(`quadro-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "card_posicoes" }, avisar)
-      .on("postgres_changes", { event: "*", schema: "public", table: "cards" }, avisar)
-      .subscribe();
+    const canal = supabase.channel(`quadro-${Math.random().toString(36).slice(2)}`);
+    for (const table of tabelas) canal.on("postgres_changes", { event: "*", schema: "public", table }, avisar);
+    canal.subscribe();
     const voltou = () => { if (!document.hidden && pendente.current) { pendente.current = false; router.refresh(); } };
     document.addEventListener("visibilitychange", voltou);
     return () => {
@@ -40,7 +41,7 @@ export function AoVivo({ url, chave, pausado }: { url: string; chave: string; pa
       document.removeEventListener("visibilitychange", voltou);
       supabase.removeChannel(canal);
     };
-  }, [url, chave, router]);
+  }, [url, chave, router, tabelas]);
 
   return null;
 }

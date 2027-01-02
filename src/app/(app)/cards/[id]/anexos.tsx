@@ -8,7 +8,7 @@ import { registrarAnexo, excluirAnexo } from "./anexos-actions";
 
 export const CATEGORIAS_ANEXO: [string, string][] = [
   ["conta_luz", "Conta de luz"], ["documento", "Documento (RG, CNH, CNPJ)"], ["telhado", "Fotos do telhado / local"],
-  ["projeto", "Projeto / ART"], ["homologacao", "Homologação"], ["instalacao", "Fotos da instalação"], ["outro", "Outro"],
+  ["projeto", "Projeto / ART"], ["homologacao", "Homologação"], ["instalacao", "Fotos da instalação"], ["nota_fiscal", "Nota fiscal"], ["outro", "Outro"],
 ];
 
 const LIMITE = 20 * 1024 * 1024;
@@ -18,12 +18,14 @@ export type ArquivoCard = { id: string; nome: string; categoria: string; tamanho
 const tamanho = (b: number | null) => (b === null ? "" : b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB`);
 
 /** Envio e lista dos arquivos do cliente. O arquivo vai direto do navegador para o cofre (Storage). */
-export function Anexos({ cardId, arquivos, podeEnviar, podeExcluirTodos, supabaseUrl, supabaseChave }: {
+export function Anexos({ cardId, arquivos, podeEnviar, podeExcluirTodos, supabaseUrl, supabaseChave, categorias = CATEGORIAS_ANEXO }: {
   cardId: string; arquivos: ArquivoCard[]; podeEnviar: boolean; podeExcluirTodos: boolean; supabaseUrl: string; supabaseChave: string;
+  /** Só estes tipos (ex.: a nota fiscal na ficha da compra) */
+  categorias?: [string, string][];
 }) {
   const router = useRouter();
   const entrada = useRef<HTMLInputElement>(null);
-  const [categoria, setCategoria] = useState("conta_luz");
+  const [categoria, setCategoria] = useState(categorias[0]?.[0] ?? "outro");
   const [enviando, setEnviando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [arrastando, setArrastando] = useState(false);
@@ -50,7 +52,7 @@ export function Anexos({ cardId, arquivos, podeEnviar, podeExcluirTodos, supabas
     router.refresh();
   }
 
-  const grupos = CATEGORIAS_ANEXO.map(([c, r]) => [r, arquivos.filter((a) => a.categoria === c)] as const).filter(([, l]) => l.length);
+  const grupos = categorias.map(([c, r]) => [r, arquivos.filter((a) => a.categoria === c)] as const).filter(([, l]) => l.length);
 
   return (
     <div className="space-y-6">
@@ -64,10 +66,12 @@ export function Anexos({ cardId, arquivos, podeEnviar, podeExcluirTodos, supabas
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-forte-50 text-forte-600"><Icone nome="caixa" /></span>
             <p className="text-sm text-slate-600">Arraste fotos ou PDFs aqui, ou escolha no computador/celular. Até 20 MB cada.</p>
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Tipo do arquivo"
-                className="rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-sm shadow-sm">
-                {CATEGORIAS_ANEXO.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-              </select>
+              {categorias.length > 1 && (
+                <select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Tipo do arquivo"
+                  className="rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-sm shadow-sm">
+                  {categorias.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+                </select>
+              )}
               <button type="button" disabled={!!enviando} onClick={() => entrada.current?.click()}
                 className="rounded-xl bg-forte-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-forte-600 disabled:opacity-50">
                 {enviando ? `Enviando ${enviando}…` : "Escolher arquivos"}

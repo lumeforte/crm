@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { ORIGENS } from "@/lib/formato";
 import { Icone } from "@/components/icone";
 import { moverCard, novoCard, registrarAtividade, enviarParaVendas } from "../actions";
-import { AoVivo } from "./ao-vivo";
+import { AoVivo } from "@/components/ao-vivo";
+import { useRolarAoArrastar } from "@/components/rolar-ao-arrastar";
 
 export type EtapaQuadro = {
   id: string;
@@ -31,6 +32,8 @@ export type CardQuadro = {
   telefone: string | null;
   responsavel: string | null;
   responsavelId?: string | null;
+  /** Situação da compra do kit (Engenharia e Pós-venda) */
+  kit?: { status: string; previsao: string | null } | null;
 };
 
 type Pendente = { card: CardQuadro; etapa: EtapaQuadro };
@@ -42,6 +45,10 @@ const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2)
 const brl = (v: number | null) =>
   (v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const DIA = 86_400_000;
+const ROTULO_KIT: Record<string, string> = {
+  a_comprar: "Kit a comprar", cotando: "Kit em cotação", comprado: "Kit pedido", faturado: "Kit faturado",
+  em_transito: "Kit a caminho", recebido: "✓ Kit entregue",
+};
 
 export function Quadro(props: {
   funil: string;
@@ -61,47 +68,7 @@ export function Quadro(props: {
   const [arrastando, setArrastando] = useState<string | null>(null);
   const trilho = useRef<HTMLDivElement>(null);
 
-  // Enquanto arrasta um card, a tela rola sozinha quando o ponteiro chega perto das bordas:
-  // para os lados (outras etapas) e para cima/baixo (dentro da coluna e na página).
-  useEffect(() => {
-    if (!arrastando) return;
-    const BORDA = 120, MAX = 22;
-    let vx = 0, vy = 0, vPagina = 0;
-    let coluna: HTMLElement | null = null;
-    let quadro: number | null = null;
-    const pagina = trilho.current?.closest<HTMLElement>(".overflow-y-auto") ?? null;
-    const forca = (dist: number) => Math.min(MAX, Math.ceil((dist / BORDA) ** 2 * MAX));
-
-    function passo() {
-      if (trilho.current && vx) trilho.current.scrollLeft += vx;
-      if (coluna && vy) coluna.scrollTop += vy;
-      if (pagina && vPagina) pagina.scrollTop += vPagina;
-      quadro = vx || vy || vPagina ? requestAnimationFrame(passo) : null;
-    }
-    function sobre(e: DragEvent) {
-      const el = trilho.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      vx = e.clientX < r.left + BORDA ? -forca(r.left + BORDA - e.clientX) : e.clientX > r.right - BORDA ? forca(e.clientX - (r.right - BORDA)) : 0;
-      coluna = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-lista]") ?? null;
-      vy = 0;
-      if (coluna) {
-        const c = coluna.getBoundingClientRect();
-        vy = e.clientY < c.top + 80 ? -forca(((c.top + 80 - e.clientY) / 80) * BORDA) : e.clientY > c.bottom - 80 ? forca(((e.clientY - (c.bottom - 80)) / 80) * BORDA) : 0;
-      }
-      const alto = window.innerHeight;
-      vPagina = e.clientY < 70 ? -forca(((70 - e.clientY) / 70) * BORDA) : e.clientY > alto - 70 ? forca(((e.clientY - (alto - 70)) / 70) * BORDA) : 0;
-      if ((vx || vy || vPagina) && quadro === null) quadro = requestAnimationFrame(passo);
-    }
-    function fim() { setArrastando(null); }
-    document.addEventListener("dragover", sobre);
-    document.addEventListener("dragend", fim);
-    return () => {
-      document.removeEventListener("dragover", sobre);
-      document.removeEventListener("dragend", fim);
-      if (quadro !== null) cancelAnimationFrame(quadro);
-    };
-  }, [arrastando]);
+  useRolarAoArrastar(trilho, !!arrastando, setArrastando);
   const [pendente, setPendente] = useState<Pendente | null>(null);
   const [novo, setNovo] = useState(false);
   const [busca, setBusca] = useState("");
@@ -318,6 +285,12 @@ function CartaoCliente({ card, etapa, etapas, agora, somenteLeitura, onArrastar,
           )}
           <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600">{diasNaEtapa}d na etapa</span>
           {quando && <span className="rounded-md bg-lume-50 px-1.5 py-0.5 text-lume-600">📅 {quando}</span>}
+          {card.kit && (
+            <span className={`rounded-md px-1.5 py-0.5 ${card.kit.status === "recebido" ? "bg-emerald-50 text-emerald-700" : card.kit.status === "em_transito" ? "bg-fuchsia-50 text-fuchsia-700" : "bg-slate-100 text-slate-600"}`}>
+              {ROTULO_KIT[card.kit.status] ?? "Kit"}
+              {card.kit.status === "em_transito" && card.kit.previsao ? ` · chega ${new Date(`${card.kit.previsao}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : ""}
+            </span>
+          )}
         </div>
       )}
 

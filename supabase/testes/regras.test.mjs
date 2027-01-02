@@ -20,7 +20,7 @@ await db.exec(`
   grant execute on all functions in schema auth to authenticated, anon;
   alter default privileges in schema public grant execute on functions to authenticated, anon;
 `);
-for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql", "20261231000008_ranking.sql", "20261231000009_contagens.sql", "20261231000010_agenda.sql", "20261231000011_excluir_card.sql", "20261231000012_assinatura.sql", "20261231000013_receber_leads.sql", "20261231000014_compras_financeiro.sql", "20261231000015_anexos_metas_contas.sql", "20261231000016_assinatura_representante.sql"]) {
+for (const f of ["20261229000001_base.sql", "20261229000002_dados_iniciais.sql", "20261229000003_ajustes_seguranca.sql", "20261230000004_permissoes_tabelas.sql", "20261230000005_config_leitura.sql", "20261230000006_enviar_para_vendas_admin.sql", "20261231000007_criar_lead.sql", "20261231000008_ranking.sql", "20261231000009_contagens.sql", "20261231000010_agenda.sql", "20261231000011_excluir_card.sql", "20261231000012_assinatura.sql", "20261231000013_receber_leads.sql", "20261231000014_compras_financeiro.sql", "20261231000015_anexos_metas_contas.sql", "20261231000016_assinatura_representante.sql", "20270102000017_funil_compras.sql"]) {
   await db.exec(readFileSync(`${MIG}/${f}`, "utf8"));
 }
 
@@ -373,6 +373,73 @@ await espera("vendedor não gera contas fixas", async () => como("vendA", `selec
   const tk = (await como("vendA", `insert into assinaturas (contrato_id, texto_sha256) values ($1,'abc') returning token`, [ct])).rows[0].token;
   await espera("CPF qualquer não assina contrato PJ", async () => como("anon_", `select assinar_contrato($1,'Fulano Representante','111.111.111-11','1.1.1.1','t')`, [tk]), true, "não confere");
   await espera("representante assina com o próprio CPF", async () => como("anon_", `select assinar_contrato($1,'Fulano Representante','52998224725','1.1.1.1','t')`, [tk]));
+}
+
+// funil de compras
+{
+  const cid = (await como("vendA", `select criar_lead('Cliente Compra','11933330000','vendas') id`)).rows[0].id;
+  await como("vendA", `select mover_card($1,$2,null,current_date)`, [cid, await etapa("vendas", "Venda fechada")]);
+  const ped = await espera("venda fechada entra na fila de compras", async () => {
+    const r = await como("gestor", `select id, status from pedidos_kit where card_id=$1::uuid`, [cid]);
+    if (r.rows[0]?.status !== "a_comprar") throw new Error(JSON.stringify(r.rows));
+    return r.rows[0].id;
+  });
+  await espera("vendedor não vê o pedido (custo)", async () => {
+    const r = await como("vendA", `select count(*)::int n from pedidos_kit where card_id=$1::uuid`, [cid]);
+    if (r.rows[0].n !== 0) throw new Error("viu");
+  });
+  await espera("vendedor vê só a situação do kit do cliente dele", async () => {
+    const r = await como("vendA", `select * from situacao_kits(array[$1::uuid])`, [cid]);
+    if (r.rows[0]?.status !== "a_comprar") throw new Error(JSON.stringify(r.rows));
+    const b = await como("vendB", `select * from situacao_kits(array[$1::uuid])`, [cid]);
+    if (b.rows.length) throw new Error("vendedor B viu");
+  });
+  const f1 = (await como("gestor", `insert into fornecedores (nome) values ('Distribuidora Um') returning id`)).rows[0].id;
+  const f2 = (await como("gestor", `insert into fornecedores (nome) values ('Distribuidora Dois') returning id`)).rows[0].id;
+  await espera("vendedor não lança cotação", async () => como("vendA", `insert into cotacoes (pedido_id, fornecedor_id, valor) values ($1::uuid,$2::uuid,1)`, [ped, f1]), true);
+  await espera("cotações de duas distribuidoras", async () => {
+    await como("gestor", `insert into cotacoes (pedido_id, fornecedor_id, valor, prazo_dias) values ($1::uuid,$2::uuid,16000,10)`, [ped, f1]);
+    await como("gestor", `insert into cotacoes (pedido_id, fornecedor_id, valor, prazo_dias) values ($1::uuid,$2::uuid,15000,15)`, [ped, f2]);
+  });
+  await espera("só uma cotação escolhida por pedido", async () => {
+    await como("gestor", `update cotacoes set escolhida=true where pedido_id=$1::uuid`, [ped]);
+  }, true);
+  await espera("pedido sem fornecedor é recusado", async () => como("gestor", `update pedidos_kit set status='comprado' where id=$1::uuid`, [ped]), true, "pedido_tem_fornecedor");
+  await espera("pedido feito lança custo da obra e conta a pagar", async () => {
+    await como("gestor", `update pedidos_kit set status='comprado', fornecedor_id=$2::uuid, valor=15000, pedido_em=current_date, vencimento=current_date+28 where id=$1::uuid`, [ped, f2]);
+    const c = (await db.query(`select categoria, valor from custos_obra where card_id=$1::uuid`, [cid])).rows;
+    const p = (await db.query(`select c.valor, c.categoria from pedidos_kit k join contas_pagar c on c.id=k.conta_id where k.id=$1::uuid`, [ped])).rows;
+    if (c.length !== 1 || c[0].categoria !== "kit" || Number(c[0].valor) !== 15000 || Number(p[0]?.valor) !== 15000 || p[0].categoria !== "fornecedores")
+      throw new Error(JSON.stringify({ c, p }));
+  });
+  await espera("faturado sem NF é recusado", async () => como("gestor", `update pedidos_kit set status='faturado' where id=$1::uuid`, [ped]), true, "faturado_tem_nf");
+  await espera("mudar o valor atualiza custo e conta (sem duplicar)", async () => {
+    await como("gestor", `update pedidos_kit set valor=14000 where id=$1::uuid`, [ped]);
+    const c = (await db.query(`select valor from custos_obra where card_id=$1::uuid`, [cid])).rows;
+    const p = (await db.query(`select c.valor from pedidos_kit k join contas_pagar c on c.id=k.conta_id where k.id=$1::uuid`, [ped])).rows;
+    if (c.length !== 1 || Number(c[0].valor) !== 14000 || Number(p[0].valor) !== 14000) throw new Error(JSON.stringify({ c, p }));
+  });
+  await espera("entregue avisa a Engenharia no histórico do cliente", async () => {
+    await como("gestor", `update pedidos_kit set status='recebido', nf_numero='123', faturado_em=current_date, recebido_em=current_date where id=$1::uuid`, [ped]);
+    const r = await como("vendA", `select count(*)::int n from card_eventos where card_id=$1::uuid and descricao like 'Kit entregue%'`, [cid]);
+    if (r.rows[0].n !== 1) throw new Error("sem aviso");
+  });
+  await espera("venda desfeita sai da fila se nada foi comprado", async () => {
+    const c2 = (await como("vendA", `select criar_lead('Cliente Desfeito','11933331111','vendas') id`)).rows[0].id;
+    await como("vendA", `select mover_card($1,$2,null,current_date)`, [c2, await etapa("vendas", "Venda fechada")]);
+    await como("vendA", `select mover_card($1,$2)`, [c2, await etapa("vendas", "Negociação")]);
+    const r = await db.query(`select count(*)::int n from pedidos_kit where card_id=$1::uuid`, [c2]);
+    if (r.rows[0].n !== 0) throw new Error("continuou na fila");
+  });
+  await espera("compra de material com obra e vencimento gera custo e conta; apagar tira os dois", async () => {
+    const m = (await como("gestor", `insert into compras_materiais (descricao, categoria, card_id, valor, vencimento) values ('Trilhos', 'estrutura', $1::uuid, 800, current_date+10) returning id, custo_id, conta_id`, [cid])).rows[0];
+    const c = (await db.query(`select categoria, valor from custos_obra where id=$1::uuid`, [m.custo_id])).rows[0];
+    if (c?.categoria !== "estrutura" || Number(c.valor) !== 800 || !m.conta_id) throw new Error(JSON.stringify({ m, c }));
+    await como("gestor", `delete from compras_materiais where id=$1::uuid`, [m.id]);
+    const r = (await db.query(`select (select count(*) from custos_obra where id=$1::uuid)::int a, (select count(*) from contas_pagar where id=$2::uuid)::int b`, [m.custo_id, m.conta_id])).rows[0];
+    if (r.a !== 0 || r.b !== 0) throw new Error(JSON.stringify(r));
+  });
+  await espera("vendedor não registra compra de material", async () => como("vendA", `insert into compras_materiais (descricao, valor) values ('x', 1)`), true);
 }
 
 console.log(`\n${ok} passaram, ${falhas} falharam`);

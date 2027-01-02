@@ -70,6 +70,16 @@ async function Conteudo({ params }: { params: PageProps<"/funil/[funil]">["param
     };
   });
 
+  // Engenharia e Pós-venda: situação da compra do kit em cada card
+  if (funil === "engenharia" || funil === "posvenda") {
+    const { data: kits } = await supabase.rpc("situacao_kits", { p_cards: cards.map((c) => c.id) });
+    const porCard = new Map(((kits ?? []) as { card_id: string; status: string; previsao_entrega: string | null }[]).map((k) => [k.card_id, k]));
+    for (const c of cards) {
+      const k = porCard.get(c.id);
+      if (k && k.status !== "arquivado") c.kit = { status: k.status, previsao: k.previsao_entrega };
+    }
+  }
+
   // momento da requisição: base para "dias sem contato" (mesmo valor no servidor e no navegador)
   const agora = await agoraDaRequisicao();
   const podeCriar = (funil === "leads" || funil === "vendas") && !usuario.permissoes.includes("somente.leitura");

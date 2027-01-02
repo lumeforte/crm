@@ -9,6 +9,7 @@ import { Icone } from "@/components/icone";
 import { BotaoExcluirCard } from "./excluir";
 import { Anexos, type ArquivoCard } from "./anexos";
 import { configSupabase } from "@/lib/supabase/config";
+import { COR_COMPRA, ROTULO_COMPRA } from "@/lib/compras";
 import { brl, numero, data, dataHora, ORIGENS, SITUACAO, STATUS_DOC, TIPOS_ATIVIDADE, DIA_MS } from "@/lib/formato";
 import { agoraDaRequisicao } from "@/lib/tempo";
 import { PREMISSAS_PADRAO, type Premissas } from "@/lib/solar";
@@ -65,7 +66,7 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
   const posicoes = (card.posicoes as unknown as { funil_id: string; entrou_em: string; etapa: { nome: string; tipo: string } }[])
     .sort((a, b) => Object.keys(FUNIS).indexOf(a.funil_id) - Object.keys(FUNIS).indexOf(b.funil_id));
 
-  const [{ data: atividades }, { data: tarefas }, { data: propostas }, { data: contratos }, { data: eventos }, { data: equipe }, { data: modelos }, { data: cfg }] =
+  const [{ data: atividades }, { data: tarefas }, { data: propostas }, { data: contratos }, { data: eventos }, { data: equipe }, { data: modelos }, { data: cfg }, { data: kits }] =
     await Promise.all([
       supabase.from("atividades").select("id, tipo, descricao, criado_em, autor:perfis(nome)").eq("card_id", id).order("criado_em", { ascending: false }).limit(50),
       supabase.from("tarefas").select("id, titulo, prazo, concluida_em, responsavel:perfis!tarefas_responsavel_id_fkey(nome)").eq("card_id", id).order("concluida_em", { nullsFirst: true }).order("prazo"),
@@ -75,7 +76,9 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
       supabase.from("perfis").select("id, nome").eq("ativo", true).order("nome"),
       supabase.from("contrato_modelos").select("id, nome, versao").eq("ativo", true).order("versao", { ascending: false }),
       supabase.from("config").select("valor").eq("chave", "premissas_solar").maybeSingle(),
+      supabase.rpc("situacao_kits", { p_cards: [id] }),
     ]);
+  const kit = ((kits ?? []) as { status: string; previsao_entrega: string | null }[]).find((k) => k.status !== "arquivado");
 
   const premissas: Premissas = { ...PREMISSAS_PADRAO, ...((cfg?.valor as Partial<Premissas>) ?? {}) };
   const fone = cliente.telefone?.replace(/\D/g, "");
@@ -98,6 +101,11 @@ async function Ficha({ params, searchParams }: Pick<PageProps<"/cards/[id]">, "p
                 <Selo cor="bg-slate-100 text-slate-700 hover:bg-slate-200">{FUNIS[p.funil_id]}: {p.etapa.nome}</Selo>
               </Link>
             ))}
+            {kit && (
+              <Selo cor={COR_COMPRA[kit.status]}>
+                Kit: {ROTULO_COMPRA[kit.status]}{kit.status === "em_transito" && kit.previsao_entrega ? ` · chega ${data(kit.previsao_entrega)}` : ""}
+              </Selo>
+            )}
             <span>Responsável: {responsavel?.nome ?? "—"}</span>
           </span>
         }

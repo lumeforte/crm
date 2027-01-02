@@ -57,6 +57,10 @@ export function Efeitos() {
       const total = raiz.scrollHeight - h;
       raiz.style.setProperty("--progresso", String(total > 0 ? y / total : 0));
       raiz.toggleAttribute("data-rolou", y > 24);
+      // chegou ao fim da página: nada pode ficar escondido esperando a animação
+      if (y + h >= raiz.scrollHeight - 4) {
+        document.querySelectorAll<HTMLElement>("[data-revelar]:not(.visivel)").forEach((el) => { el.classList.add("visivel"); obs.unobserve(el); });
+      }
       if (!calmo) {
         for (const el of paralaxes) {
           const r = el.parentElement!.getBoundingClientRect();

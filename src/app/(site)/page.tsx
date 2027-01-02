@@ -181,7 +181,7 @@ export default function Site() {
             <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
               {SOLUCOES.map((s, i) => (
                 <a key={s.id} href="#contato" data-revelar style={{ transitionDelay: `${i * 100}ms` }}
-                  className="solucao group relative flex aspect-[3/4] flex-col justify-end overflow-hidden rounded-3xl p-6 text-white md:aspect-[4/5] lg:aspect-[3/4.4]">
+                  className="solucao group relative flex aspect-[3/4] flex-col bg-forte-900 justify-end overflow-hidden rounded-3xl p-6 text-white md:aspect-[4/5] lg:aspect-[3/4.4]">
                   <Image src={s.foto} alt={s.titulo} fill sizes="(min-width:1024px) 25vw, (min-width:768px) 50vw, 100vw" className="-z-10 object-cover transition duration-[1.4s] ease-out group-hover:scale-110" />
                   <div className="absolute inset-0 -z-10 bg-gradient-to-t from-forte-950 via-forte-950/50 to-forte-950/5 transition duration-700 group-hover:via-forte-950/70" />
                   <span className="seta absolute right-5 top-5 grid h-11 w-11 place-items-center rounded-full bg-white/15 backdrop-blur"><Seta /></span>

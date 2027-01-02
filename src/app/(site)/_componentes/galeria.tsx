@@ -14,7 +14,7 @@ export function Galeria({ obras }: { obras: Obra[] }) {
     if (t) t.scrollBy({ left: dir * Math.min(t.clientWidth * 0.8, 520), behavior: "smooth" });
   };
   return (
-    <div className="relative">
+    <div data-revelar className="relative">
       <div
         ref={trilho}
         className="galeria sem-barra flex cursor-grab snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-4 active:cursor-grabbing sm:px-8 lg:px-[max(2rem,calc((100vw-80rem)/2+2rem))]"
@@ -33,8 +33,8 @@ export function Galeria({ obras }: { obras: Obra[] }) {
         onPointerLeave={() => { arrasto.current = null; if (trilho.current) trilho.current.style.scrollSnapType = ""; }}
       >
         {obras.map((o, i) => (
-          <figure key={i} data-revelar style={{ transitionDelay: `${i * 70}ms` }} className="obra group relative aspect-[4/5] w-[78vw] shrink-0 snap-start overflow-hidden rounded-3xl sm:w-[22rem]">
-            <Image src={o.foto} alt={o.titulo} fill sizes="(min-width: 640px) 22rem, 78vw" draggable={false} className="object-cover transition duration-[1.2s] ease-out group-hover:scale-110" />
+          <figure key={i} className="obra group relative aspect-[4/5] w-[78vw] shrink-0 snap-start overflow-hidden rounded-3xl bg-forte-900 sm:w-[22rem]">
+            <Image src={o.foto} alt={o.titulo} fill sizes="(min-width: 640px) 22rem, 78vw" loading="eager" draggable={false} className="object-cover transition duration-[1.2s] ease-out group-hover:scale-110" />
             <div className="absolute inset-0 bg-gradient-to-t from-forte-950 via-forte-950/20 to-transparent" />
             <figcaption className="absolute inset-x-0 bottom-0 p-6 text-white">
               <div className="mb-3 inline-flex rounded-full bg-lume-400/90 px-3 py-1 text-xs font-bold text-forte-950">{o.tag}</div>

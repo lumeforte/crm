@@ -1,30 +1,33 @@
 @import "tailwindcss";
 
-/* Identidade Lume Forte: luz (âmbar) sobre um verde-petróleo profundo */
+/* Identidade Lume Forte: azul-marinho profundo com ciano elétrico (cores do logo) */
 @theme inline {
-  --color-lume-50: #fff8e6;
-  --color-lume-100: #ffecb8;
-  --color-lume-400: #f7b733;
-  --color-lume-500: #ee9d0b;
-  --color-lume-600: #c87d05;
-  --color-lume-300: #fbd06b;
-  --color-areia-50: #faf8f4;
-  --color-areia-100: #f3efe7;
-  --color-areia-200: #e8e2d6;
-  --color-forte-50: #eef6f5;
-  --color-forte-100: #d3e8e5;
-  --color-forte-600: #1d6b64;
-  --color-forte-700: #15534e;
-  --color-forte-800: #0f3f3b;
-  --color-forte-900: #0b2e2b;
-  --color-forte-950: #061c1a;
+  /* lume = ciano da marca (destaques, botões de ação, "FORTE" do logo) */
+  --color-lume-50: #e6fbff;
+  --color-lume-100: #c2f4fe;
+  --color-lume-300: #6fe3fa;
+  --color-lume-400: #33d2f5;
+  --color-lume-500: #12b5db;
+  --color-lume-600: #07768f;
+  /* areia = fundo claro levemente azulado */
+  --color-areia-50: #f4f7fb;
+  --color-areia-100: #e9eef5;
+  --color-areia-200: #d8e1ec;
+  /* forte = azul-marinho da marca (menu, títulos, botões principais) */
+  --color-forte-50: #eaf2fb;
+  --color-forte-100: #cfe0f3;
+  --color-forte-600: #14508f;
+  --color-forte-700: #0e3f74;
+  --color-forte-800: #092f59;
+  --color-forte-900: #06203f;
+  --color-forte-950: #02142b;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
 body {
   background: var(--color-areia-50);
-  color: #10201f;
+  color: #0d1b2e;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -32,7 +35,7 @@ body {
 .cartao {
   background: #fff;
   border-radius: 1rem;
-  box-shadow: 0 0 0 1px rgb(16 32 31 / 0.05), 0 1px 2px rgb(16 32 31 / 0.04), 0 6px 20px -8px rgb(16 32 31 / 0.10);
+  box-shadow: 0 0 0 1px rgb(6 32 63 / 0.06), 0 1px 2px rgb(6 32 63 / 0.04), 0 6px 20px -8px rgb(6 32 63 / 0.12);
 }
 
 @keyframes entrar { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
-import { Marca } from "./marca";
+import { LogoCompleto } from "./marca";
 import { Icone } from "./icone";
 
 type Item = { href: string; rotulo: string; icone: string };
@@ -45,8 +45,8 @@ export function MenuLateral({ rodape }: { rodape: ReactNode }) {
 
   const conteudo = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between px-6 pb-6 pt-6">
-        <Marca claro />
+      <div className="flex items-center justify-between px-5 pb-6 pt-6">
+        <LogoCompleto className="h-auto w-48" />
         <button onClick={() => setAberto(false)} className="rounded-md p-1 text-forte-100 hover:bg-white/10 md:hidden" aria-label="Fechar menu">
           <Icone nome="fechar" />
         </button>
@@ -79,7 +79,7 @@ export function MenuLateral({ rodape }: { rodape: ReactNode }) {
         <button onClick={() => setAberto(true)} className="rounded-md p-1 text-white hover:bg-white/10" aria-label="Abrir menu">
           <Icone nome="menu" />
         </button>
-        <Marca claro />
+        <LogoCompleto className="h-7 w-auto" />
       </div>
 
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 bg-gradient-to-b from-forte-900 to-forte-950 md:block print:hidden">{conteudo}</aside>

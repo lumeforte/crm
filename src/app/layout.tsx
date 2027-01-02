@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   description: "CRM de energia solar da Lume Forte",
   robots: { index: false, follow: false },
 };
+
+export const viewport: Viewport = { themeColor: "#06203f" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
